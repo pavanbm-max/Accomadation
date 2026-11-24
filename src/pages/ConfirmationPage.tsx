@@ -9,6 +9,8 @@ import { getRegistrationPublic, sendConfirmationEmail, dispatchTeamConfirmationE
 import { useToast } from '../context/ToastContext';
 import type { PublicRegistration } from '../types';
 import { Skeleton } from '../components/Skeleton';
+import { ScreenshotUpload } from '../components/ScreenshotUpload';
+import { uploadScreenshot } from '../lib/api';
 import { 
   CheckCircle2, 
   Send, 
@@ -20,7 +22,11 @@ import {
   Mail,
   Users,
   ExternalLink,
-  BedDouble
+  BedDouble,
+  Clock,
+  Upload,
+  RefreshCw,
+  AlertCircle
 } from 'lucide-react';
 
 export const ConfirmationPage: React.FC = () => {
@@ -43,6 +49,32 @@ export const ConfirmationPage: React.FC = () => {
     scanToken: string;
     amount: number;
   }> | null>(null);
+  const [showScreenshotModal, setShowScreenshotModal] = useState(false);
+
+  const reloadRegistration = async () => {
+    if (!scanToken) return;
+    try {
+      const data = await getRegistrationPublic(scanToken);
+      setRegistration(data);
+    } catch {}
+  };
+
+  const handleScreenshotSubmit = async (base64Image: string, note: string, metadata?: any) => {
+    if (!registration || !scanToken) return;
+    const res = await uploadScreenshot(scanToken, base64Image, note, {
+      uploadSource: 'student',
+      originalFileSize: metadata?.originalFileSize,
+      compressedFileSize: metadata?.compressedFileSize,
+      compressionPercentage: metadata?.compressionPercentage,
+      imageWidth: metadata?.imageWidth,
+      imageHeight: metadata?.imageHeight,
+      imageFormat: metadata?.imageFormat,
+      sha256Hash: metadata?.sha256Hash,
+    });
+    toastSuccess(res.message);
+    setShowScreenshotModal(false);
+    await reloadRegistration();
+  };
 
   useEffect(() => {
     if (!scanToken) return;
@@ -75,12 +107,14 @@ export const ConfirmationPage: React.FC = () => {
         }
 
         // GOLDEN RULE ENFORCEMENT:
-        // If unpaid, do NOT display the confirmation or QR pass!
+        // If unpaid and pending checkout, redirect to checkout; otherwise show verification status
         if (!data.isPaid && data.paymentStatus !== 'paid' && data.paymentStatus !== 'paid_at_desk') {
-          const localOverride = typeof window !== 'undefined' ? localStorage.getItem(`payment_override_${scanToken}`) : null;
-          if (!localOverride) {
-            navigate(`/checkout/${scanToken}`, { replace: true });
-            return;
+          if (data.paymentStatus === 'pending' || data.paymentStatus === 'expired') {
+            const localOverride = typeof window !== 'undefined' ? localStorage.getItem(`payment_override_${scanToken}`) : null;
+            if (!localOverride) {
+              navigate(`/checkout/${scanToken}`, { replace: true });
+              return;
+            }
           }
         }
 
@@ -173,22 +207,175 @@ export const ConfirmationPage: React.FC = () => {
     );
   }
 
-  if (!registration || (!registration.isPaid && registration.paymentStatus !== 'paid' && registration.paymentStatus !== 'paid_at_desk')) {
+  if (!registration) {
     return (
       <div className="max-w-md mx-auto py-20 px-4 text-center">
-        <div className="p-8 rounded-lg bg-[#1B1D20] border border-[#2B2E32] shadow-[0_4px_24px_rgba(0,0,0,0.4)] space-y-4">
+        <div className="p-8 rounded-xl bg-[#061419]/90 border border-[#00F5B8]/20 shadow-[0_8px_32px_rgba(0,0,0,0.6)] space-y-4">
           <AlertOctagon className="w-12 h-12 text-[#AB252C] mx-auto" />
-          <h3 className="text-xl font-bold text-[#F7FAFC] font-heading">
-            Access restricted
+          <h3 className="text-xl font-bold text-[#F0FDF9] font-heading">
+            Registration not found
           </h3>
           <p className="text-xs text-[#94A3B8]">
-            QR check-in passes are strictly generated only for paid accommodation registrations.
+            We could not find a booking corresponding to this token.
           </p>
           <Link
             to="/"
-            className="btn-primary inline-flex items-center gap-2 px-5 py-2.5 text-xs font-semibold rounded-md"
+            className="inline-flex items-center gap-2 px-5 py-2.5 text-xs font-semibold rounded-lg bg-[#00F5B8] text-[#0C1D18]"
           >
             <span>Return to home</span>
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  // STATE: UNDER REVIEW (PENDING VERIFICATION)
+  if (registration.paymentStatus === 'under_review') {
+    return (
+      <div className="page-ambient-bg relative min-h-[calc(100vh-4rem)] py-12 px-4 sm:px-6 lg:px-8 bg-transparent text-[#F0FDF9] flex items-center justify-center">
+        <div className="max-w-lg w-full rounded-xl bg-[#061419]/95 border border-[#F59E0B]/40 shadow-[0_12px_48px_rgba(0,0,0,0.7)] p-6 sm:p-8 text-center space-y-5">
+          <div className="w-14 h-14 rounded-full bg-[#F59E0B]/15 border border-[#F59E0B]/30 flex items-center justify-center text-[#F59E0B] mx-auto shadow-[0_0_24px_rgba(245,158,11,0.2)]">
+            <Clock className="w-7 h-7 animate-pulse" />
+          </div>
+
+          <div>
+            <span className="inline-block px-3 py-1 rounded-full bg-[#F59E0B]/15 text-[#FCD34D] text-[11px] font-mono font-bold uppercase tracking-wider mb-2 border border-[#F59E0B]/30">
+              Status: Verification Pending
+            </span>
+            <h2 className="text-xl sm:text-2xl font-bold text-[#F0FDF9] font-heading tracking-tight">
+              Payment verification is in progress
+            </h2>
+          </div>
+
+          <p className="text-xs sm:text-sm text-[#E2E8F0] leading-relaxed max-w-md mx-auto">
+            Payment verification is in progress. Our committee will review your payment details. If your payment is successfully verified, you will receive your accommodation QR code and confirmation email. Please wait for confirmation from the committee.
+          </p>
+
+          <div className="p-4 rounded-lg bg-[#0B1518] border border-[#00F5B8]/20 text-xs space-y-2 text-left">
+            <div className="flex justify-between">
+              <span className="text-[#94A3B8]">Reference ID</span>
+              <span className="font-mono font-bold text-[#00F5B8]">{registration.referenceId}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-[#94A3B8]">Guest Name</span>
+              <span className="font-medium text-[#F0FDF9]">{registration.fullName}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-[#94A3B8]">Amount</span>
+              <span className="font-mono font-bold text-[#00F5B8]">{formatINR(registration.amount)}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-[#94A3B8]">Stay Window</span>
+              <span className="text-[#F0FDF9]">{formatDate(registration.checkInDate)} ({registration.nights} nights)</span>
+            </div>
+          </div>
+
+          <div className="flex flex-col sm:flex-row gap-3 pt-2">
+            <button
+              onClick={reloadRegistration}
+              className="flex-1 py-3 px-4 rounded-lg bg-[#00F5B8] hover:bg-[#48D9AD] text-[#0C1D18] font-bold text-xs flex items-center justify-center gap-2 shadow-[0_0_20px_rgba(0,245,184,0.3)] transition-all"
+            >
+              <RefreshCw className="w-4 h-4" />
+              <span>Refresh Status</span>
+            </button>
+            <button
+              onClick={() => setShowScreenshotModal(true)}
+              className="flex-1 py-3 px-4 rounded-lg bg-[#132A2F] hover:bg-[#1C3E44] border border-[#00F5B8]/30 text-[#F0FDF9] font-semibold text-xs flex items-center justify-center gap-2 transition-all"
+            >
+              <Upload className="w-4 h-4 text-[#00F5B8]" />
+              <span>Update Screenshot</span>
+            </button>
+          </div>
+        </div>
+
+        {showScreenshotModal && (
+          <ScreenshotUpload
+            scanToken={scanToken || ''}
+            referenceId={registration.referenceId}
+            onClose={() => setShowScreenshotModal(false)}
+            onUploadSuccess={reloadRegistration}
+            onSubmit={handleScreenshotSubmit}
+          />
+        )}
+      </div>
+    );
+  }
+
+  // STATE: FAILED / REJECTED
+  if (registration.paymentStatus === 'failed') {
+    return (
+      <div className="page-ambient-bg relative min-h-[calc(100vh-4rem)] py-12 px-4 sm:px-6 lg:px-8 bg-transparent text-[#F0FDF9] flex items-center justify-center">
+        <div className="max-w-lg w-full rounded-xl bg-[#061419]/95 border border-[#AB252C]/40 shadow-[0_12px_48px_rgba(0,0,0,0.7)] p-6 sm:p-8 text-center space-y-5">
+          <div className="w-14 h-14 rounded-full bg-[#AB252C]/20 border border-[#AB252C]/40 flex items-center justify-center text-[#F87171] mx-auto shadow-[0_0_24px_rgba(171,37,44,0.3)]">
+            <AlertCircle className="w-7 h-7" />
+          </div>
+
+          <div>
+            <span className="inline-block px-3 py-1 rounded-full bg-[#AB252C]/20 text-[#F87171] text-[11px] font-mono font-bold uppercase tracking-wider mb-2 border border-[#AB252C]/40">
+              Status: Payment Rejected
+            </span>
+            <h2 className="text-xl sm:text-2xl font-bold text-[#F0FDF9] font-heading tracking-tight">
+              Payment verification was unsuccessful
+            </h2>
+          </div>
+
+          <div className="p-4 rounded-lg bg-[#AB252C]/10 border border-[#AB252C]/30 text-left text-xs space-y-1.5">
+            <div className="font-semibold text-[#F87171] flex items-center gap-1.5">
+              <span>Admin Rejection Reason:</span>
+            </div>
+            <p className="text-[#FCA5A5] leading-relaxed">
+              {registration.screenshotReviewReason ||
+                'The payment details or transaction UTR could not be verified in the bank accounts. Please re-check and upload clear proof.'}
+            </p>
+          </div>
+
+          <div className="flex flex-col sm:flex-row gap-3 pt-2">
+            <button
+              onClick={() => setShowScreenshotModal(true)}
+              className="flex-1 py-3 px-4 rounded-lg bg-[#00F5B8] hover:bg-[#48D9AD] text-[#0C1D18] font-bold text-xs flex items-center justify-center gap-2 shadow-[0_0_20px_rgba(0,245,184,0.3)] transition-all"
+            >
+              <Upload className="w-4 h-4" />
+              <span>Re-upload payment proof</span>
+            </button>
+            <Link
+              to={`/checkout/${scanToken}`}
+              className="flex-1 py-3 px-4 rounded-lg bg-[#132A2F] hover:bg-[#1C3E44] border border-[#00F5B8]/30 text-[#F0FDF9] font-semibold text-xs flex items-center justify-center gap-2 transition-all"
+            >
+              <span>Pay Online</span>
+            </Link>
+          </div>
+        </div>
+
+        {showScreenshotModal && (
+          <ScreenshotUpload
+            scanToken={scanToken || ''}
+            referenceId={registration.referenceId}
+            onClose={() => setShowScreenshotModal(false)}
+            onUploadSuccess={reloadRegistration}
+            onSubmit={handleScreenshotSubmit}
+          />
+        )}
+      </div>
+    );
+  }
+
+  // GOLDEN RULE GUARD FOR ANY OTHER UNPAID STATUS
+  if (!registration.isPaid && registration.paymentStatus !== 'paid' && registration.paymentStatus !== 'paid_at_desk') {
+    return (
+      <div className="max-w-md mx-auto py-20 px-4 text-center">
+        <div className="p-8 rounded-xl bg-[#061419]/90 border border-[#00F5B8]/20 shadow-[0_8px_32px_rgba(0,0,0,0.6)] space-y-4">
+          <AlertOctagon className="w-12 h-12 text-[#AB252C] mx-auto" />
+          <h3 className="text-xl font-bold text-[#F0FDF9] font-heading">
+            Payment confirmation required
+          </h3>
+          <p className="text-xs text-[#94A3B8]">
+            QR check-in passes are strictly generated only after payment is verified and confirmed.
+          </p>
+          <Link
+            to={`/checkout/${scanToken}`}
+            className="inline-flex items-center gap-2 px-5 py-2.5 text-xs font-semibold rounded-lg bg-[#00F5B8] text-[#0C1D18]"
+          >
+            <span>Proceed to Payment</span>
           </Link>
         </div>
       </div>
@@ -292,14 +479,14 @@ export const ConfirmationPage: React.FC = () => {
             />
             <div className="flex flex-col sm:flex-row items-center gap-6 justify-between">
               {/* QR Code Container */}
-              <div className="p-3 bg-white rounded-md border border-[#2B2E32] shadow-soft flex flex-col items-center flex-shrink-0">
+              <div className="p-3 bg-white rounded-xl shadow-[0_0_24px_rgba(0,245,184,0.2)] hover:shadow-[0_0_32px_rgba(0,245,184,0.35)] hover:scale-[1.02] transition-all duration-200 flex flex-col items-center flex-shrink-0 cursor-default">
                 <QRCodeSVG
                   value={scanUrl}
                   size={152}
                   level="H"
                   includeMargin={true}
                 />
-                <span className="text-[11px] text-[#0C1D18] font-mono mt-1 font-semibold">
+                <span className="text-[11px] text-[#021713] font-mono mt-1 font-bold">
                   {registration.referenceId}
                 </span>
               </div>
@@ -307,58 +494,58 @@ export const ConfirmationPage: React.FC = () => {
               {/* Guest & Stay Details */}
               <div className="flex-1 space-y-3 text-left w-full">
                 <div>
-                  <div className="text-xs text-[#94A3B8] font-medium">Participant</div>
-                  <div className="text-base font-bold text-[#F7FAFC] mt-0.5 font-heading">
+                  <div className="text-xs text-[#9FB9C1] font-medium">Participant</div>
+                  <div className="text-base font-bold text-[#F0FDF9] mt-0.5 font-heading">
                     {registration.fullName}
                   </div>
-                  <div className="text-xs text-[#94A3B8]">
+                  <div className="text-xs text-[#9FB9C1]">
                     {registration.collegeOrOrganisation}
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-2 text-xs pt-2.5 border-t border-[#2B2E32]">
+                <div className="grid grid-cols-2 gap-2 text-xs pt-2.5 border-t border-[#00F5B8]/15">
                   <div>
-                    <span className="text-[#94A3B8] block font-medium">Check-in</span>
-                    <span className="font-semibold text-[#F7FAFC]">
+                    <span className="text-[#9FB9C1] block font-medium">Check-in</span>
+                    <span className="font-semibold text-[#F0FDF9]">
                       {formatDate(registration.checkInDate)}
                     </span>
                   </div>
                   <div>
-                    <span className="text-[#94A3B8] block font-medium">Check-out</span>
-                    <span className="font-semibold text-[#F7FAFC]">
+                    <span className="text-[#9FB9C1] block font-medium">Check-out</span>
+                    <span className="font-semibold text-[#F0FDF9]">
                       {formatDate(registration.checkOutDate)}
                     </span>
                   </div>
                 </div>
 
-                <div className="text-xs pt-2.5 border-t border-[#2B2E32] flex justify-between">
-                  <span className="text-[#94A3B8] font-medium">Stay duration</span>
-                  <span className="font-semibold text-[#F7FAFC] font-mono">
+                <div className="text-xs pt-2.5 border-t border-[#00F5B8]/15 flex justify-between">
+                  <span className="text-[#9FB9C1] font-medium">Stay duration</span>
+                  <span className="font-semibold text-[#F0FDF9] font-mono">
                     {registration.nights} night(s)
                   </span>
                 </div>
 
                 {/* Prominent Room Allotment Section */}
-                <div className="pt-2.5 border-t border-[#2B2E32]">
+                <div className="pt-2.5 border-t border-[#00F5B8]/15">
                   {registration.roomNumber ? (
-                    <div className="p-3 rounded-lg bg-[#5EE5BC]/15 border border-[#5EE5BC]/40 flex items-center justify-between shadow-[0_0_16px_rgba(94,229,188,0.15)]">
+                    <div className="p-3 rounded-xl bg-[#00F5B8]/15 border border-[#00F5B8]/40 flex items-center justify-between shadow-[0_0_20px_rgba(0,245,184,0.2)]">
                       <div className="flex items-center gap-2">
-                        <BedDouble className="w-4 h-4 text-[#5EE5BC]" />
+                        <BedDouble className="w-4 h-4 text-[#00F5B8]" />
                         <div>
-                          <span className="text-[10px] font-mono uppercase tracking-wider text-[#5EE5BC] block font-bold">
+                          <span className="text-[10px] font-mono uppercase tracking-wider text-[#00F5B8] block font-bold">
                             Allotted Room
                           </span>
-                          <span className="text-[11px] text-[#94A3B8]">
+                          <span className="text-[11px] text-[#9FB9C1]">
                             {registration.gender === 'Female' ? 'Girls Hostel Block' : 'Boys Hostel Block'}
                           </span>
                         </div>
                       </div>
-                      <div className="font-mono text-lg font-black text-[#5EE5BC]">
+                      <div className="font-mono text-lg font-black text-[#00F5B8]">
                         {registration.roomNumber}
                       </div>
                     </div>
                   ) : (
-                    <div className="p-2.5 rounded-lg bg-[#24262A] border border-[#2B2E32] flex items-center justify-between text-xs text-[#94A3B8]">
+                    <div className="p-2.5 rounded-xl bg-[#0B1E26]/90 border border-[#00F5B8]/20 flex items-center justify-between text-xs text-[#9FB9C1]">
                       <div className="flex items-center gap-2">
                         <BedDouble className="w-3.5 h-3.5 text-[#F59E0B]" />
                         <span>Room Allotment</span>
@@ -373,40 +560,40 @@ export const ConfirmationPage: React.FC = () => {
             </div>
 
             {/* Action buttons */}
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 pt-2 border-t border-[#2B2E32]">
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 pt-2 border-t border-[#00F5B8]/15">
               <button
                 onClick={handleCopyLink}
-                className="btn-secondary flex-1 py-2.5 px-3 text-xs flex items-center justify-center gap-1.5 rounded-md"
+                className="btn-secondary flex-1 py-2.5 px-3 text-xs flex items-center justify-center gap-1.5 rounded-lg hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200"
               >
-                <Copy className="w-3.5 h-3.5 text-[#5EE5BC]" />
+                <Copy className="w-3.5 h-3.5 text-[#00F5B8]" />
                 <span>Copy pass link</span>
               </button>
 
               <button
                 onClick={() => window.print()}
-                className="btn-primary flex-1 py-2.5 px-3 text-xs flex items-center justify-center gap-1.5 rounded-md"
+                className="btn-primary flex-1 py-2.5 px-3 text-xs flex items-center justify-center gap-1.5 rounded-lg font-bold hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200 group"
               >
-                <QrCode className="w-3.5 h-3.5" />
+                <QrCode className="w-3.5 h-3.5 transition-transform duration-200 group-hover:scale-110" />
                 <span>Print / Save pass</span>
               </button>
             </div>
 
             {/* Check-in counter notice & desk support */}
-            <div className="p-4 rounded-md bg-[#24262A] border border-[#2B2E32] space-y-2 text-xs text-[#94A3B8]">
+            <div className="p-4 rounded-xl bg-[#07161D]/75 backdrop-blur-md border border-[#00F5B8]/20 space-y-2 text-xs text-[#9FB9C1]">
               <div className="flex items-start gap-2.5">
-                <MapPin className="w-4 h-4 text-[#5EE5BC] mt-0.5 flex-shrink-0" />
+                <MapPin className="w-4 h-4 text-[#00F5B8] mt-0.5 flex-shrink-0" />
                 <span>
-                  Reception desk opens at 8:00 AM. Show this QR code or mention Reference ID <strong className="font-mono text-[#F7FAFC]">{registration.referenceId}</strong> at the counter for room key allotment.
+                  Reception desk opens at 8:00 AM. Show this QR code or mention Reference ID <strong className="font-mono text-[#F0FDF9]">{registration.referenceId}</strong> at the counter for room key allotment.
                 </span>
               </div>
-              <div className="pt-2 border-t border-[#2B2E32] flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[11px]">
+              <div className="pt-2 border-t border-[#00F5B8]/15 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[11px]">
                 <div className="flex items-center gap-1.5">
-                  <Phone className="w-3.5 h-3.5 text-[#5EE5BC]" />
-                  <span>Desk Helpline: <a href="tel:+919980745913" className="font-mono text-[#F7FAFC] hover:text-[#5EE5BC] font-semibold">+91 99807 45913</a></span>
+                  <Phone className="w-3.5 h-3.5 text-[#00F5B8]" />
+                  <span>Desk Helpline: <a href="tel:+919980745913" className="font-mono text-[#F0FDF9] hover:text-[#00F5B8] font-semibold transition-colors">+91 99807 45913</a></span>
                 </div>
                 <div className="flex items-center gap-1.5">
-                  <Mail className="w-3.5 h-3.5 text-[#5EE5BC]" />
-                  <a href="mailto:pavan.b.m1598@gmail.com" className="text-[#94A3B8] hover:text-[#5EE5BC]">pavan.b.m1598@gmail.com</a>
+                  <Mail className="w-3.5 h-3.5 text-[#00F5B8]" />
+                  <a href="mailto:pavan.b.m1598@gmail.com" className="text-[#9FB9C1] hover:text-[#00F5B8] transition-colors">pavan.b.m1598@gmail.com</a>
                 </div>
               </div>
             </div>
@@ -416,13 +603,13 @@ export const ConfirmationPage: React.FC = () => {
         {/* ALL TEAM MEMBER PASSES (When part of group registration) */}
         {teamPasses && teamPasses.length > 1 && (
           <div className="space-y-4 pt-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-[#2B2E32]">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-[#00F5B8]/15">
               <div>
-                <h2 className="text-lg font-bold text-[#F7FAFC] font-heading flex items-center gap-2">
-                  <Users className="w-5 h-5 text-[#5EE5BC]" />
+                <h2 className="text-lg font-bold text-[#F0FDF9] font-heading flex items-center gap-2">
+                  <Users className="w-5 h-5 text-[#00F5B8]" />
                   <span>All Team Passes ({teamPasses.length} participants)</span>
                 </h2>
-                <p className="text-xs text-[#94A3B8] mt-0.5">
+                <p className="text-xs text-[#9FB9C1] mt-0.5">
                   Every teammate has an individual Reference ID, distinct QR code, and personalized email.
                 </p>
               </div>
@@ -431,7 +618,7 @@ export const ConfirmationPage: React.FC = () => {
                 type="button"
                 onClick={handleSendAllTeamEmails}
                 disabled={isResending}
-                className="btn-secondary py-2 px-3 text-xs flex items-center justify-center gap-1.5 rounded-md border border-[#5EE5BC]/40 text-[#5EE5BC] hover:bg-[#5EE5BC]/10 disabled:opacity-50"
+                className="btn-secondary py-2 px-3 text-xs flex items-center justify-center gap-1.5 rounded-lg border border-[#00F5B8]/30 text-[#00F5B8] hover:bg-[#00F5B8]/15 hover:shadow-[0_0_16px_rgba(0,245,184,0.2)] hover:-translate-y-0.5 active:translate-y-0 disabled:opacity-40 transition-all duration-200"
               >
                 <Send className="w-3.5 h-3.5" />
                 <span>{isResending ? 'Dispatching...' : 'Resend emails to all members'}</span>
@@ -448,18 +635,18 @@ export const ConfirmationPage: React.FC = () => {
                 return (
                   <div
                     key={m.id || idx}
-                    className={`p-4 rounded-xl border transition-all ${
+                    className={`p-4 rounded-xl border transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_8px_30px_rgba(0,0,0,0.6),0_0_20px_rgba(0,245,184,0.12)] ${
                       isCurrent
-                        ? 'bg-[#1B1D20] border-[#5EE5BC]/60 shadow-[0_0_24px_rgba(94,229,188,0.15)] ring-1 ring-[#5EE5BC]/30'
-                        : 'bg-[#181A1D] border-[#2B2E32] hover:border-[#5EE5BC]/40'
+                        ? 'bg-[#071922]/90 border-[#00F5B8]/60 shadow-[0_0_24px_rgba(0,245,184,0.2)] ring-1 ring-[#00F5B8]/40'
+                        : 'bg-[#061419]/75 backdrop-blur-md border-[#00F5B8]/20 hover:border-[#00F5B8]/50'
                     }`}
                   >
-                    <div className="flex items-start justify-between pb-3 border-b border-[#2B2E32]">
+                    <div className="flex items-start justify-between pb-3 border-b border-[#00F5B8]/15">
                       <div>
                         <div className="flex items-center gap-2">
-                          <span className="text-sm font-bold text-[#F7FAFC]">{m.fullName}</span>
+                          <span className="text-sm font-bold text-[#F0FDF9]">{m.fullName}</span>
                           {idx === 0 && (
-                            <span className="text-[10px] font-mono font-bold bg-[#5EE5BC]/15 text-[#5EE5BC] px-2 py-0.5 rounded border border-[#5EE5BC]/30">
+                            <span className="text-[10px] font-mono font-bold bg-[#00F5B8]/15 text-[#00F5B8] px-2 py-0.5 rounded border border-[#00F5B8]/30">
                               Team Leader
                             </span>
                           )}
@@ -469,40 +656,40 @@ export const ConfirmationPage: React.FC = () => {
                             </span>
                           )}
                         </div>
-                        <div className="text-xs font-mono text-[#5EE5BC] mt-0.5 font-bold">
+                        <div className="text-xs font-mono text-[#00F5B8] mt-0.5 font-bold">
                           {m.referenceId}
                         </div>
                       </div>
-                      <span className="text-[11px] font-medium text-[#94A3B8] bg-[#24262A] px-2.5 py-1 rounded border border-[#2B2E32]">
+                      <span className="text-[11px] font-medium text-[#9FB9C1] bg-[#0B1E26] px-2.5 py-1 rounded-md border border-[#00F5B8]/20">
                         {m.gender === 'Female' ? 'Girls Block' : 'Boys Block'}
                       </span>
                     </div>
 
                     <div className="py-3 flex flex-col sm:flex-row items-center sm:items-start gap-4">
-                      <div className="p-2 bg-white rounded-md flex-shrink-0 shadow-soft">
+                      <div className="p-2 bg-white rounded-lg flex-shrink-0 shadow-[0_0_16px_rgba(0,245,184,0.2)] hover:scale-105 transition-transform duration-200">
                         <QRCodeSVG value={memberScanUrl} size={90} level="M" includeMargin={false} />
                       </div>
                       <div className="flex-1 text-xs space-y-1.5 text-center sm:text-left">
-                        <div className="text-[#F7FAFC] font-semibold">{m.fullName}</div>
-                        <div className="text-[#94A3B8] font-mono">{m.phone}</div>
-                        <div className="text-[#64748B] truncate">{m.email}</div>
-                        <div className="text-[11px] text-[#5EE5BC] font-medium pt-1 flex items-center justify-center sm:justify-start gap-1">
+                        <div className="text-[#F0FDF9] font-semibold">{m.fullName}</div>
+                        <div className="text-[#9FB9C1] font-mono">{m.phone}</div>
+                        <div className="text-[#5A7E88] truncate">{m.email}</div>
+                        <div className="text-[11px] text-[#00F5B8] font-medium pt-1 flex items-center justify-center sm:justify-start gap-1">
                           <CheckCircle2 className="w-3.5 h-3.5" />
                           <span>{isSentThis ? `Email sent to ${m.email}` : `Individual QR pass sent to ${m.email}`}</span>
                         </div>
                       </div>
                     </div>
 
-                    <div className="pt-3 border-t border-[#2B2E32] flex flex-wrap items-center gap-2">
+                    <div className="pt-3 border-t border-[#00F5B8]/15 flex flex-wrap items-center gap-2">
                       <button
                         type="button"
                         onClick={() => {
                           navigator.clipboard.writeText(`${window.location.origin}/confirmation/${m.scanToken}`);
                           toastSuccess(`Pass link copied for ${m.fullName}!`);
                         }}
-                        className="btn-secondary flex-1 py-2 px-3 text-xs flex items-center justify-center gap-1.5 rounded-md min-w-[130px]"
+                        className="btn-secondary flex-1 py-2 px-3 text-xs flex items-center justify-center gap-1.5 rounded-lg min-w-[130px] hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200"
                       >
-                        <Copy className="w-3.5 h-3.5 text-[#5EE5BC]" />
+                        <Copy className="w-3.5 h-3.5 text-[#00F5B8]" />
                         <span>Copy pass link</span>
                       </button>
 
@@ -510,7 +697,7 @@ export const ConfirmationPage: React.FC = () => {
                         type="button"
                         disabled={isSendingThis}
                         onClick={() => handleSendTeammateEmail(m)}
-                        className="btn-secondary py-2 px-3 text-xs flex items-center justify-center gap-1.5 rounded-md text-[#5EE5BC] border border-[#5EE5BC]/30 hover:bg-[#5EE5BC]/10 disabled:opacity-50 min-w-[140px]"
+                        className="btn-secondary py-2 px-3 text-xs flex items-center justify-center gap-1.5 rounded-lg text-[#00F5B8] border border-[#00F5B8]/30 hover:bg-[#00F5B8]/10 hover:-translate-y-0.5 active:translate-y-0 disabled:opacity-40 min-w-[140px] transition-all duration-200"
                       >
                         <Mail className="w-3.5 h-3.5" />
                         <span>{isSendingThis ? 'Sending...' : isSentThis ? 'Email Dispatched ✓' : 'Send to Email'}</span>
@@ -519,7 +706,7 @@ export const ConfirmationPage: React.FC = () => {
                       {!isCurrent && (
                         <Link
                           to={`/confirmation/${m.scanToken}`}
-                          className="btn-primary py-2 px-4 text-xs flex items-center justify-center gap-1.5 rounded-md font-semibold"
+                          className="btn-primary py-2 px-4 text-xs flex items-center justify-center gap-1.5 rounded-lg font-bold hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200"
                         >
                           <ExternalLink className="w-3.5 h-3.5" />
                           <span>Open Pass</span>
@@ -538,15 +725,15 @@ export const ConfirmationPage: React.FC = () => {
           <button
             onClick={handleResendEmail}
             disabled={isResending}
-            className="btn-secondary w-full sm:w-auto inline-flex items-center justify-center gap-2 py-2.5 px-5 text-xs disabled:opacity-50 rounded-md"
+            className="btn-secondary w-full sm:w-auto inline-flex items-center justify-center gap-2 py-2.5 px-5 text-xs disabled:opacity-40 rounded-lg hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200"
           >
-            <Send className="w-3.5 h-3.5 text-[#5EE5BC]" />
+            <Send className="w-3.5 h-3.5 text-[#00F5B8]" />
             <span>{isResending ? 'Sending via SMTP...' : 'Resend confirmation email'}</span>
           </button>
 
           <Link
             to="/"
-            className="text-xs text-[#94A3B8] hover:text-[#5EE5BC] transition-colors"
+            className="text-xs text-[#9FB9C1] hover:text-[#00F5B8] hover:underline transition-colors"
           >
             Register another participant →
           </Link>

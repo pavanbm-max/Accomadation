@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import type { Registration } from '../types';
 import { PaymentStatusBadge } from './PaymentStatusBadge';
+import { CameraCaptureModal } from './CameraCaptureModal';
 import { formatINR, formatDateTime, formatDate } from '../lib/formatters';
-import { extractRoomNumber } from '../lib/api';
+import { extractRoomNumber, getSignedScreenshotUrl } from '../lib/api';
 import { 
   X, 
   Store, 
@@ -18,7 +19,11 @@ import {
   AlertCircle,
   DoorOpen,
   Send,
-  Building
+  Building,
+  Camera,
+  Eye,
+  FileCheck,
+  ZoomIn
 } from 'lucide-react';
 
 interface PaymentDetailsPanelProps {
@@ -56,6 +61,11 @@ export const PaymentDetailsPanel: React.FC<PaymentDetailsPanelProps> = ({
   const [sendRoomEmail, setSendRoomEmail] = useState(true);
   const [isAllottingRoom, setIsAllottingRoom] = useState(false);
 
+  // Screenshot & Camera State
+  const [screenshotSignedUrl, setScreenshotSignedUrl] = useState<string | null>(null);
+  const [showCameraModal, setShowCameraModal] = useState(false);
+  const [lightboxOpen, setLightboxOpen] = useState(false);
+
   const currentRoom = registration 
     ? (registration.room_number || extractRoomNumber(registration.admin_note) || '')
     : '';
@@ -63,6 +73,15 @@ export const PaymentDetailsPanel: React.FC<PaymentDetailsPanelProps> = ({
   useEffect(() => {
     if (registration) {
       setRoomNumberInput(registration.room_number || extractRoomNumber(registration.admin_note) || '');
+      
+      // Fetch signed URL if screenshot exists
+      if (registration.screenshot_path) {
+        getSignedScreenshotUrl(registration.screenshot_path)
+          .then(setScreenshotSignedUrl)
+          .catch(() => setScreenshotSignedUrl(null));
+      } else {
+        setScreenshotSignedUrl(null);
+      }
     }
   }, [registration]);
 
@@ -310,6 +329,70 @@ export const PaymentDetailsPanel: React.FC<PaymentDetailsPanelProps> = ({
               </div>
             </div>
 
+            {/* Payment Proof / Camera Verification Section */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <h4 className="text-xs font-semibold uppercase tracking-wider text-[#94A3B8]">
+                  Payment Proof (Supabase Storage)
+                </h4>
+                <button
+                  type="button"
+                  onClick={() => setShowCameraModal(true)}
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#00F5B8] hover:underline"
+                >
+                  <Camera className="w-3.5 h-3.5" />
+                  <span>Snap Photo</span>
+                </button>
+              </div>
+
+              <div className="p-3.5 rounded-lg bg-[#24262A] border border-[#2B2E32] space-y-2.5">
+                {screenshotSignedUrl ? (
+                  <div className="relative rounded overflow-hidden bg-black/40 border border-[#00F5B8]/20 flex items-center justify-center h-44 group">
+                    <img
+                      src={screenshotSignedUrl}
+                      alt="Payment Screenshot"
+                      className="w-full h-full object-contain cursor-pointer"
+                      onClick={() => setLightboxOpen(true)}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setLightboxOpen(true)}
+                      className="absolute bottom-2 right-2 px-2 py-1 rounded bg-black/80 hover:bg-black text-[#00F5B8] text-[10px] font-semibold flex items-center gap-1 border border-[#00F5B8]/30 shadow"
+                    >
+                      <ZoomIn className="w-3 h-3" />
+                      <span>Inspect</span>
+                    </button>
+                  </div>
+                ) : registration.screenshot_path ? (
+                  <div className="py-3 text-center space-y-1 text-xs">
+                    <FileCheck className="w-6 h-6 text-[#00F5B8] mx-auto animate-pulse" />
+                    <span className="text-xs font-mono text-[#F7FAFC] block truncate">
+                      {registration.screenshot_path}
+                    </span>
+                    <span className="text-[10px] text-[#94A3B8]">Private bucket file attached</span>
+                  </div>
+                ) : (
+                  <div className="py-4 text-center space-y-2 text-xs">
+                    <span className="text-[#64748B] italic block">No payment screenshot attached</span>
+                    <button
+                      type="button"
+                      onClick={() => setShowCameraModal(true)}
+                      className="inline-flex items-center gap-1.5 text-xs text-[#00F5B8] bg-[#00F5B8]/10 hover:bg-[#00F5B8]/20 px-3 py-1.5 rounded-lg border border-[#00F5B8]/25 font-semibold transition-colors"
+                    >
+                      <Camera className="w-3.5 h-3.5" />
+                      <span>Capture Desk Camera Photo</span>
+                    </button>
+                  </div>
+                )}
+
+                {registration.screenshot_review_reason && (
+                  <div className="p-2 rounded bg-[#AB252C]/15 border border-[#AB252C]/30 text-[#F87171] text-[11px]">
+                    <strong>Rejection reason: </strong> {registration.screenshot_review_reason}
+                  </div>
+                )}
+              </div>
+            </div>
+
             {/* Check-in Status */}
             <div className="space-y-2">
               <h4 className="text-xs font-semibold uppercase tracking-wider text-[#94A3B8]">Check-in state</h4>
@@ -529,6 +612,57 @@ export const PaymentDetailsPanel: React.FC<PaymentDetailsPanelProps> = ({
             </form>
           </div>
         </div>
+      )}
+
+      {/* LIGHTBOX ZOOM MODAL */}
+      {lightboxOpen && screenshotSignedUrl && (
+        <div
+          onClick={() => setLightboxOpen(false)}
+          className="fixed inset-0 z-70 flex items-center justify-center p-4 bg-black/90 backdrop-blur-md cursor-zoom-out"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="relative max-w-4xl max-h-[90vh] bg-[#061419] rounded-xl border border-[#00F5B8]/40 shadow-2xl p-4 flex flex-col items-center cursor-default"
+          >
+            <div className="w-full flex items-center justify-between pb-3 border-b border-[#00F5B8]/20">
+              <span className="text-xs font-mono font-bold text-[#00F5B8]">
+                {registration.full_name} ({registration.reference_id})
+              </span>
+              <button
+                onClick={() => setLightboxOpen(false)}
+                className="p-1 rounded text-[#94A3B8] hover:text-white"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="mt-3 overflow-auto max-h-[75vh] w-full flex items-center justify-center">
+              <img
+                src={screenshotSignedUrl}
+                alt="High-Res Payment Screenshot"
+                className="max-h-[72vh] object-contain rounded-lg"
+              />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* CAMERA CAPTURE MODAL */}
+      {showCameraModal && (
+        <CameraCaptureModal
+          isOpen={showCameraModal}
+          registrationId={registration.id}
+          referenceId={registration.reference_id}
+          studentName={registration.full_name}
+          scanToken={registration.scan_token}
+          userRole={isAdmin ? 'admin' : 'staff'}
+          onClose={() => setShowCameraModal(false)}
+          onUploadComplete={() => {
+            setShowCameraModal(false);
+            if (registration.screenshot_path) {
+              getSignedScreenshotUrl(registration.screenshot_path).then(setScreenshotSignedUrl);
+            }
+          }}
+        />
       )}
     </div>
   );

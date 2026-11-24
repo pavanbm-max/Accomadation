@@ -11,6 +11,35 @@ export type PaymentStatus =
   | 'refunded'
   | 'paid_at_desk';
 
+export type LogicalVerificationStatus = 
+  | 'NOT_SUBMITTED'
+  | 'PENDING'
+  | 'CONFIRMED'
+  | 'REJECTED';
+
+export type ImageUploadSource = 'student' | 'admin' | 'staff';
+export type ImageType = 'payment_proof' | 'profile_image' | 'other';
+
+export interface RegistrationImage {
+  id: string;
+  student_id?: string | null;
+  registration_id: string;
+  storage_bucket: string;
+  storage_path: string;
+  image_type: ImageType;
+  upload_source: ImageUploadSource;
+  uploaded_by?: string | null;
+  original_file_size?: number | null;
+  compressed_file_size?: number | null;
+  compression_percentage?: number | null;
+  image_format?: string | null;
+  image_width?: number | null;
+  image_height?: number | null;
+  sha256_hash?: string | null;
+  created_at: string;
+  signedUrl?: string;
+}
+
 export type UserRole = 'admin' | 'volunteer';
 
 export interface Profile {

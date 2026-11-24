@@ -188,9 +188,18 @@ export const CheckoutPage: React.FC = () => {
     }
   };
 
-  const handleScreenshotSubmit = async (base64Image: string, note: string) => {
+  const handleScreenshotSubmit = async (base64Image: string, note: string, metadata?: any) => {
     if (!registration) return;
-    const res = await uploadScreenshot(registration.scanToken, base64Image, note);
+    const res = await uploadScreenshot(registration.scanToken, base64Image, note, {
+      uploadSource: 'student',
+      originalFileSize: metadata?.originalFileSize,
+      compressedFileSize: metadata?.compressedFileSize,
+      compressionPercentage: metadata?.compressionPercentage,
+      imageWidth: metadata?.imageWidth,
+      imageHeight: metadata?.imageHeight,
+      imageFormat: metadata?.imageFormat,
+      sha256Hash: metadata?.sha256Hash,
+    });
     toastSuccess(res.message);
     setShowScreenshotModal(false);
     await fetchDetails(true);

@@ -337,22 +337,22 @@ export const RegisterPage: React.FC = () => {
 
           {/* Stepper (Details → Payment → Confirmed) */}
           <div className="pt-2 flex items-center justify-center gap-1.5 sm:gap-4 text-[11px] sm:text-xs font-medium">
-            <div className="flex items-center gap-1.5 sm:gap-2 text-[#F7FAFC] font-semibold">
-              <span className="w-5 h-5 sm:w-6 sm:h-6 rounded-md bg-[#5EE5BC] text-[#0C1D18] flex items-center justify-center text-[10px] sm:text-xs font-bold shadow-[0_0_12px_rgba(94,229,188,0.35)]">
+            <div className="flex items-center gap-1.5 sm:gap-2 text-[#00F5B8] font-semibold">
+              <span className="w-5 h-5 sm:w-6 sm:h-6 rounded-md bg-gradient-to-r from-[#00F5B8] to-[#00C49F] text-[#021713] flex items-center justify-center text-[10px] sm:text-xs font-bold shadow-[0_0_14px_rgba(0,245,184,0.4)]">
                 1
               </span>
               <span>Details</span>
             </div>
-            <div className="w-4 sm:w-8 h-px bg-[#2B2E32]" />
-            <div className="flex items-center gap-1.5 sm:gap-2 text-[#94A3B8]">
-              <span className="w-5 h-5 sm:w-6 sm:h-6 rounded-md bg-[#24262A] border border-[#2B2E32] text-[#94A3B8] flex items-center justify-center text-[10px] sm:text-xs font-medium">
+            <div className="w-4 sm:w-8 h-px bg-[#00F5B8]/30" />
+            <div className="flex items-center gap-1.5 sm:gap-2 text-[#9FB9C1]">
+              <span className="w-5 h-5 sm:w-6 sm:h-6 rounded-md bg-[#061419] border border-[#00F5B8]/20 text-[#9FB9C1] flex items-center justify-center text-[10px] sm:text-xs font-medium">
                 2
               </span>
               <span>Payment</span>
             </div>
-            <div className="w-4 sm:w-8 h-px bg-[#2B2E32]" />
-            <div className="flex items-center gap-1.5 sm:gap-2 text-[#94A3B8]">
-              <span className="w-5 h-5 sm:w-6 sm:h-6 rounded-md bg-[#24262A] border border-[#2B2E32] text-[#94A3B8] flex items-center justify-center text-[10px] sm:text-xs font-medium">
+            <div className="w-4 sm:w-8 h-px bg-[#00F5B8]/30" />
+            <div className="flex items-center gap-1.5 sm:gap-2 text-[#9FB9C1]">
+              <span className="w-5 h-5 sm:w-6 sm:h-6 rounded-md bg-[#061419] border border-[#00F5B8]/20 text-[#9FB9C1] flex items-center justify-center text-[10px] sm:text-xs font-medium">
                 3
               </span>
               <span>Confirmed</span>
@@ -368,7 +368,7 @@ export const RegisterPage: React.FC = () => {
               animate={{ opacity: 1, height: 'auto' }}
               exit={{ opacity: 0, height: 0 }}
               transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
-              className="p-5 rounded-lg bg-[#F59E0B]/10 border border-[#F59E0B]/30 shadow-[0_4px_20px_rgba(0,0,0,0.35)] flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+              className="p-5 rounded-xl bg-[#F59E0B]/10 border border-[#F59E0B]/30 shadow-[0_4px_20px_rgba(0,0,0,0.35)] flex flex-col sm:flex-row sm:items-center justify-between gap-4"
             >
               <div className="flex items-start gap-3.5">
                 <Clock className="w-5 h-5 text-[#F59E0B] flex-shrink-0 mt-0.5" />
@@ -385,14 +385,14 @@ export const RegisterPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => navigate(`/checkout/${unpaidPending.scanToken}`)}
-                  className="px-4 py-2 rounded-md bg-[#F59E0B] hover:bg-[#D97706] text-[#0C1D18] font-semibold text-xs shadow-soft transition-colors focus:ring-2 focus:ring-[#5EE5BC] focus:outline-none"
+                  className="px-4 py-2 rounded-lg bg-[#F59E0B] hover:bg-[#D97706] text-[#0C1D18] font-bold text-xs shadow-soft hover:shadow-[0_0_16px_rgba(245,158,11,0.35)] hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200 focus:ring-2 focus:ring-[#00F5B8] focus:outline-none"
                 >
                   Resume payment
                 </button>
                 <button
                   type="button"
                   onClick={() => setUnpaidPending(null)}
-                  className="px-3 py-2 rounded-md text-[#FCD34D] hover:bg-[#F59E0B]/20 text-xs font-medium transition-colors"
+                  className="px-3 py-2 rounded-lg text-[#FCD34D] hover:bg-[#F59E0B]/20 text-xs font-medium transition-colors"
                 >
                   Start fresh
                 </button>
@@ -403,12 +403,12 @@ export const RegisterPage: React.FC = () => {
 
         {/* PAID DUPLICATE BANNER (Friendly already registered message) */}
         {duplicatePaidError && (
-          <div className="p-5 rounded-lg bg-[#5EE5BC]/10 border border-[#5EE5BC]/30 shadow-[0_4px_20px_rgba(0,0,0,0.35)] flex items-start gap-3.5">
-            <CheckCircle2 className="w-5 h-5 text-[#5EE5BC] flex-shrink-0 mt-0.5" />
-            <div className="text-sm text-[#5EE5BC]">
-              <span className="font-semibold text-[#F7FAFC]">Already registered &amp; confirmed:</span>
-              <p className="mt-1 text-[#5EE5BC]">{duplicatePaidError}</p>
-              <p className="text-xs text-[#94A3B8] mt-2">
+          <div className="p-5 rounded-xl bg-[#00F5B8]/10 border border-[#00F5B8]/30 shadow-[0_4px_20px_rgba(0,0,0,0.35)] flex items-start gap-3.5">
+            <CheckCircle2 className="w-5 h-5 text-[#00F5B8] flex-shrink-0 mt-0.5" />
+            <div className="text-sm text-[#00F5B8]">
+              <span className="font-semibold text-[#F0FDF9]">Already registered &amp; confirmed:</span>
+              <p className="mt-1 text-[#00F5B8]">{duplicatePaidError}</p>
+              <p className="text-xs text-[#9FB9C1] mt-2">
                 Need to retrieve your digital check-in QR code? Contact desk staff or check your confirmation email.
               </p>
             </div>
@@ -436,7 +436,7 @@ export const RegisterPage: React.FC = () => {
             
             {/* Registration Mode Selector: Individual vs Team */}
             <div className="space-y-2 pb-2">
-              <label className="block text-xs font-semibold text-[#94A3B8] uppercase tracking-wider">
+              <label className="block text-xs font-semibold text-[#9FB9C1] uppercase tracking-wider">
                 Select Booking Type
               </label>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-1.5 rounded-xl bg-[#040E12]/80 backdrop-blur-md border border-[#00F5B8]/20">
@@ -446,13 +446,13 @@ export const RegisterPage: React.FC = () => {
                     setIsTeamMode(false);
                     setTeammates([]);
                   }}
-                  className={`flex items-center gap-3 p-3 rounded-lg text-left transition-all ${
+                  className={`group flex items-center gap-3 p-3 rounded-lg text-left transition-all duration-200 cursor-pointer active:scale-[0.98] ${
                     !isTeamMode
-                      ? 'bg-gradient-to-r from-[#00F5B8] to-[#00C49F] text-[#021713] shadow-[0_0_24px_rgba(0,245,184,0.35)] font-semibold'
-                      : 'text-[#9FB9C1] hover:text-[#F0FDF9] hover:bg-[#061419]/70'
+                      ? 'bg-gradient-to-r from-[#00F5B8] to-[#00C49F] text-[#021713] shadow-[0_0_28px_rgba(0,245,184,0.4),0_4px_16px_rgba(0,0,0,0.5)] font-semibold scale-[1.01]'
+                      : 'text-[#9FB9C1] hover:text-[#F0FDF9] hover:bg-[#071820] hover:border hover:border-[#00F5B8]/30 hover:shadow-[0_0_16px_rgba(0,245,184,0.1)] hover:-translate-y-0.5 border border-transparent'
                   }`}
                 >
-                  <div className={`p-2 rounded-md ${!isTeamMode ? 'bg-[#021713]/15 text-[#021713]' : 'bg-[#0B1E26] text-[#00F5B8]'}`}>
+                  <div className={`p-2 rounded-md transition-transform duration-200 ${!isTeamMode ? 'bg-[#021713]/15 text-[#021713]' : 'bg-[#0B1E26] text-[#00F5B8] group-hover:scale-110'}`}>
                     <User className="w-4 h-4" />
                   </div>
                   <div>
@@ -471,13 +471,13 @@ export const RegisterPage: React.FC = () => {
                       addTeammate();
                     }
                   }}
-                  className={`flex items-center gap-3 p-3 rounded-lg text-left transition-all ${
+                  className={`group flex items-center gap-3 p-3 rounded-lg text-left transition-all duration-200 cursor-pointer active:scale-[0.98] ${
                     isTeamMode
-                      ? 'bg-gradient-to-r from-[#00F5B8] to-[#00C49F] text-[#021713] shadow-[0_0_24px_rgba(0,245,184,0.35)] font-semibold'
-                      : 'text-[#9FB9C1] hover:text-[#F0FDF9] hover:bg-[#061419]/70'
+                      ? 'bg-gradient-to-r from-[#00F5B8] to-[#00C49F] text-[#021713] shadow-[0_0_28px_rgba(0,245,184,0.4),0_4px_16px_rgba(0,0,0,0.5)] font-semibold scale-[1.01]'
+                      : 'text-[#9FB9C1] hover:text-[#F0FDF9] hover:bg-[#071820] hover:border hover:border-[#00F5B8]/30 hover:shadow-[0_0_16px_rgba(0,245,184,0.1)] hover:-translate-y-0.5 border border-transparent'
                   }`}
                 >
-                  <div className={`p-2 rounded-md ${isTeamMode ? 'bg-[#021713]/15 text-[#021713]' : 'bg-[#0B1E26] text-[#00F5B8]'}`}>
+                  <div className={`p-2 rounded-md transition-transform duration-200 ${isTeamMode ? 'bg-[#021713]/15 text-[#021713]' : 'bg-[#0B1E26] text-[#00F5B8] group-hover:scale-110'}`}>
                     <Users className="w-4 h-4" />
                   </div>
                   <div>
@@ -490,17 +490,17 @@ export const RegisterPage: React.FC = () => {
               </div>
             </div>
 
-            <div className="text-left border-b border-[#2B2E32] pb-4 flex items-center justify-between">
+            <div className="text-left border-b border-[#00F5B8]/15 pb-4 flex items-center justify-between">
               <div>
-                <h2 className="text-xl font-bold text-[#F7FAFC] font-heading tracking-tight flex items-center gap-2">
+                <h2 className="text-xl font-bold text-[#F0FDF9] font-heading tracking-tight flex items-center gap-2">
                   <span>{isTeamMode ? 'Participant 1 (Team Leader)' : 'Participant details'}</span>
                   {isTeamMode && (
-                    <span className="font-mono text-[10px] uppercase font-bold px-2 py-0.5 rounded bg-[#5EE5BC]/15 text-[#5EE5BC] border border-[#5EE5BC]/30">
+                    <span className="font-mono text-[10px] uppercase font-bold px-2 py-0.5 rounded bg-[#00F5B8]/15 text-[#00F5B8] border border-[#00F5B8]/30 shadow-[0_0_8px_rgba(0,245,184,0.25)]">
                       Primary Contact
                     </span>
                   )}
                 </h2>
-                <p className="text-xs text-[#94A3B8] mt-1">
+                <p className="text-xs text-[#9FB9C1] mt-1">
                   {isTeamMode 
                     ? 'Fill the team leader details first. You can add as many teammates as you want below.'
                     : 'All accommodation is allocated individually per participant.'}
@@ -511,29 +511,29 @@ export const RegisterPage: React.FC = () => {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
               {/* Full Name */}
               <div className="sm:col-span-2 space-y-1.5">
-                <label className="block text-[13px] font-medium text-[#F7FAFC]">
+                <label className="block text-[13px] font-medium text-[#F0FDF9]">
                   Full name (as per student or government ID) *
                 </label>
-                <div className="relative">
-                  <User className="w-4 h-4 text-[#94A3B8] absolute left-3.5 top-3.5 pointer-events-none" />
+                <div className="relative group">
+                  <User className="w-4 h-4 text-[#5A7E88] group-focus-within:text-[#00F5B8] transition-colors duration-200 absolute left-3.5 top-3.5 pointer-events-none" />
                   <input
                     type="text"
                     required
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
                     placeholder="e.g. Aravind Swaminathan"
-                    className="w-full h-11 pl-10 pr-4 rounded-md border border-[#2B2E32] bg-[#1B1D20] text-[#F7FAFC] placeholder:text-[#64748B] focus:border-[#5EE5BC] focus:ring-2 focus:ring-[#5EE5BC] focus:outline-none text-sm transition-all"
+                    className="w-full h-11 pl-10 pr-4 rounded-lg border border-[#00F5B8]/20 bg-[#051117]/85 backdrop-blur-md text-[#F0FDF9] placeholder:text-[#5A7E88] hover:border-[#00F5B8]/45 hover:bg-[#071720] focus:border-[#00F5B8] focus:ring-2 focus:ring-[#00F5B8]/30 focus:shadow-[0_0_18px_rgba(0,245,184,0.2)] focus:outline-none text-sm transition-all duration-200"
                   />
                 </div>
               </div>
 
               {/* Mobile Phone (+91 Indian format) */}
               <div className="space-y-1.5">
-                <label className="block text-[13px] font-medium text-[#F7FAFC]">
+                <label className="block text-[13px] font-medium text-[#F0FDF9]">
                   Mobile number *
                 </label>
-                <div className="relative">
-                  <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center text-xs font-semibold text-[#94A3B8] select-none">
+                <div className="relative group">
+                  <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center text-xs font-semibold text-[#5A7E88] group-focus-within:text-[#00F5B8] select-none transition-colors duration-200">
                     +91
                   </span>
                   <input
@@ -543,14 +543,14 @@ export const RegisterPage: React.FC = () => {
                     onBlur={(e) => checkPending(e.target.value)}
                     onChange={(e) => setPhone(e.target.value)}
                     placeholder="98401 23456"
-                    className="w-full h-11 pl-12 pr-4 rounded-md border border-[#2B2E32] bg-[#1B1D20] text-[#F7FAFC] placeholder:text-[#64748B] focus:border-[#5EE5BC] focus:ring-2 focus:ring-[#5EE5BC] focus:outline-none text-sm transition-all"
+                    className="w-full h-11 pl-12 pr-4 rounded-lg border border-[#00F5B8]/20 bg-[#051117]/85 backdrop-blur-md text-[#F0FDF9] placeholder:text-[#5A7E88] hover:border-[#00F5B8]/45 hover:bg-[#071720] focus:border-[#00F5B8] focus:ring-2 focus:ring-[#00F5B8]/30 focus:shadow-[0_0_18px_rgba(0,245,184,0.2)] focus:outline-none text-sm transition-all duration-200"
                   />
                 </div>
               </div>
 
               {/* Email Address */}
               <div className="space-y-1.5">
-                <label className="block text-[13px] font-medium text-[#F7FAFC]">
+                <label className="block text-[13px] font-medium text-[#F0FDF9]">
                   Email address *
                 </label>
                 <input
@@ -560,19 +560,19 @@ export const RegisterPage: React.FC = () => {
                   onBlur={(e) => checkPending(e.target.value)}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="name@college.ac.in"
-                  className="w-full h-11 px-4 rounded-md border border-[#2B2E32] bg-[#1B1D20] text-[#F7FAFC] placeholder:text-[#64748B] focus:border-[#5EE5BC] focus:ring-2 focus:ring-[#5EE5BC] focus:outline-none text-sm transition-all"
+                  className="w-full h-11 px-4 rounded-lg border border-[#00F5B8]/20 bg-[#051117]/85 backdrop-blur-md text-[#F0FDF9] placeholder:text-[#5A7E88] hover:border-[#00F5B8]/45 hover:bg-[#071720] focus:border-[#00F5B8] focus:ring-2 focus:ring-[#00F5B8]/30 focus:shadow-[0_0_18px_rgba(0,245,184,0.2)] focus:outline-none text-sm transition-all duration-200"
                 />
               </div>
 
               {/* Gender (For hostel block segregation: strictly Male or Female) */}
               <div className="space-y-1.5">
-                <label className="block text-[13px] font-medium text-[#F7FAFC]">
+                <label className="block text-[13px] font-medium text-[#F0FDF9]">
                   Gender (for block allotment) *
                 </label>
                 <select
                   value={gender}
                   onChange={(e) => setGender(e.target.value)}
-                  className="w-full h-11 px-3.5 rounded-md border border-[#2B2E32] bg-[#1B1D20] text-[#F7FAFC] focus:border-[#5EE5BC] focus:ring-2 focus:ring-[#5EE5BC] focus:outline-none text-sm transition-all"
+                  className="w-full h-11 px-3.5 rounded-lg border border-[#00F5B8]/20 bg-[#051117]/85 backdrop-blur-md text-[#F0FDF9] hover:border-[#00F5B8]/45 hover:bg-[#071720] focus:border-[#00F5B8] focus:ring-2 focus:ring-[#00F5B8]/30 focus:shadow-[0_0_18px_rgba(0,245,184,0.2)] focus:outline-none text-sm transition-all duration-200"
                 >
                   <option value="Male">Male (Boys Hostel Block)</option>
                   <option value="Female">Female (Girls Hostel Block)</option>
@@ -581,36 +581,36 @@ export const RegisterPage: React.FC = () => {
 
               {/* College / Organisation */}
               <div className="space-y-1.5">
-                <label className="block text-[13px] font-medium text-[#F7FAFC]">
+                <label className="block text-[13px] font-medium text-[#F0FDF9]">
                   College or organisation *
                 </label>
-                <div className="relative">
-                  <Building className="w-4 h-4 text-[#94A3B8] absolute left-3.5 top-3.5 pointer-events-none" />
+                <div className="relative group">
+                  <Building className="w-4 h-4 text-[#5A7E88] group-focus-within:text-[#00F5B8] transition-colors duration-200 absolute left-3.5 top-3.5 pointer-events-none" />
                   <input
                     type="text"
                     required
                     value={collegeOrOrg}
                     onChange={(e) => setCollegeOrOrg(e.target.value)}
                     placeholder="e.g. IIT Madras"
-                    className="w-full h-11 pl-10 pr-4 rounded-md border border-[#2B2E32] bg-[#1B1D20] text-[#F7FAFC] placeholder:text-[#64748B] focus:border-[#5EE5BC] focus:ring-2 focus:ring-[#5EE5BC] focus:outline-none text-sm transition-all"
+                    className="w-full h-11 pl-10 pr-4 rounded-lg border border-[#00F5B8]/20 bg-[#051117]/85 backdrop-blur-md text-[#F0FDF9] placeholder:text-[#5A7E88] hover:border-[#00F5B8]/45 hover:bg-[#071720] focus:border-[#00F5B8] focus:ring-2 focus:ring-[#00F5B8]/30 focus:shadow-[0_0_18px_rgba(0,245,184,0.2)] focus:outline-none text-sm transition-all duration-200"
                   />
                 </div>
               </div>
 
               {/* Emergency Contact */}
               <div className="sm:col-span-2 space-y-1.5">
-                <label className="block text-[13px] font-medium text-[#F7FAFC]">
+                <label className="block text-[13px] font-medium text-[#F0FDF9]">
                   Emergency contact (name &amp; phone) *
                 </label>
-                <div className="relative">
-                  <ShieldAlert className="w-4 h-4 text-[#94A3B8] absolute left-3.5 top-3.5 pointer-events-none" />
+                <div className="relative group">
+                  <ShieldAlert className="w-4 h-4 text-[#5A7E88] group-focus-within:text-[#00F5B8] transition-colors duration-200 absolute left-3.5 top-3.5 pointer-events-none" />
                   <input
                     type="text"
                     required
                     value={emergencyContact}
                     onChange={(e) => setEmergencyContact(e.target.value)}
                     placeholder="e.g. Father: +91 98401 99999"
-                    className="w-full h-11 pl-10 pr-4 rounded-md border border-[#2B2E32] bg-[#1B1D20] text-[#F7FAFC] placeholder:text-[#64748B] focus:border-[#5EE5BC] focus:ring-2 focus:ring-[#5EE5BC] focus:outline-none text-sm transition-all"
+                    className="w-full h-11 pl-10 pr-4 rounded-lg border border-[#00F5B8]/20 bg-[#051117]/85 backdrop-blur-md text-[#F0FDF9] placeholder:text-[#5A7E88] hover:border-[#00F5B8]/45 hover:bg-[#071720] focus:border-[#00F5B8] focus:ring-2 focus:ring-[#00F5B8]/30 focus:shadow-[0_0_18px_rgba(0,245,184,0.2)] focus:outline-none text-sm transition-all duration-200"
                   />
                 </div>
               </div>
@@ -618,14 +618,14 @@ export const RegisterPage: React.FC = () => {
 
             {/* DYNAMIC TEAMMATES SECTION (When Team Mode is Active) */}
             {isTeamMode && (
-              <div className="pt-6 border-t border-[#2B2E32] space-y-5">
+              <div className="pt-6 border-t border-[#00F5B8]/15 space-y-5">
                 <div className="flex items-center justify-between">
                   <div>
-                    <h3 className="text-base font-bold text-[#F7FAFC] flex items-center gap-2 font-heading tracking-tight">
-                      <Users className="w-4 h-4 text-[#5EE5BC]" />
+                    <h3 className="text-base font-bold text-[#F0FDF9] flex items-center gap-2 font-heading tracking-tight">
+                      <Users className="w-4 h-4 text-[#00F5B8]" />
                       <span>Teammates ({teammates.length})</span>
                     </h3>
-                    <p className="text-xs text-[#94A3B8] mt-0.5">
+                    <p className="text-xs text-[#9FB9C1] mt-0.5">
                       Each teammate gets their own unique Reference ID, personal QR code, and email notification.
                     </p>
                   </div>
@@ -633,7 +633,7 @@ export const RegisterPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={addTeammate}
-                    className="btn-secondary inline-flex items-center gap-1.5 py-2 px-3 text-xs font-semibold rounded-md border border-[#5EE5BC]/40 text-[#5EE5BC] hover:bg-[#5EE5BC]/10"
+                    className="inline-flex items-center gap-1.5 py-2 px-3 text-xs font-semibold rounded-lg bg-[#00F5B8]/10 text-[#00F5B8] border border-[#00F5B8]/30 hover:bg-[#00F5B8]/20 hover:border-[#00F5B8]/60 hover:shadow-[0_0_16px_rgba(0,245,184,0.2)] hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200"
                   >
                     <UserPlus className="w-3.5 h-3.5" />
                     <span>+ Add Teammate</span>
@@ -641,14 +641,14 @@ export const RegisterPage: React.FC = () => {
                 </div>
 
                 {teammates.length === 0 ? (
-                  <div className="p-5 rounded-lg border border-dashed border-[#2B2E32] bg-[#151618] text-center space-y-3">
-                    <p className="text-xs text-[#94A3B8]">
+                  <div className="p-6 rounded-xl border border-dashed border-[#00F5B8]/25 bg-[#051117]/60 text-center space-y-3">
+                    <p className="text-xs text-[#9FB9C1]">
                       No additional teammates added yet. Click below to add your first teammate.
                     </p>
                     <button
                       type="button"
                       onClick={addTeammate}
-                      className="btn-primary inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-md"
+                      className="btn-primary inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-lg"
                     >
                       <UserPlus className="w-3.5 h-3.5" />
                       <span>+ Add Teammate</span>
@@ -659,14 +659,14 @@ export const RegisterPage: React.FC = () => {
                     {teammates.map((tm, index) => (
                       <div
                         key={tm.id}
-                        className="p-4 sm:p-5 rounded-lg bg-[#151618] border border-[#2B2E32] relative space-y-4"
+                        className="p-4 sm:p-5 rounded-xl bg-[#061419]/80 backdrop-blur-xl border border-[#00F5B8]/20 shadow-[0_4px_24px_rgba(0,0,0,0.5)] hover:border-[#00F5B8]/40 hover:shadow-[0_8px_30px_rgba(0,0,0,0.6),0_0_20px_rgba(0,245,184,0.08)] transition-all duration-200 relative space-y-4"
                       >
-                        <div className="flex items-center justify-between pb-3 border-b border-[#2B2E32]">
+                        <div className="flex items-center justify-between pb-3 border-b border-[#00F5B8]/15">
                           <div className="flex items-center gap-2">
-                            <span className="w-6 h-6 rounded-md bg-[#5EE5BC]/15 text-[#5EE5BC] border border-[#5EE5BC]/30 flex items-center justify-center text-xs font-bold font-mono">
+                            <span className="w-6 h-6 rounded-md bg-[#00F5B8]/15 text-[#00F5B8] border border-[#00F5B8]/30 flex items-center justify-center text-xs font-bold font-mono shadow-[0_0_8px_rgba(0,245,184,0.25)]">
                               {index + 2}
                             </span>
-                            <span className="text-xs font-bold text-[#F7FAFC]">
+                            <span className="text-xs font-bold text-[#F0FDF9]">
                               Teammate #{index + 2}
                             </span>
                           </div>
@@ -674,10 +674,10 @@ export const RegisterPage: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => removeTeammate(index)}
-                            className="inline-flex items-center gap-1 text-xs text-[#F87171] hover:text-[#EF4444] p-1.5 rounded hover:bg-[#EF4444]/10 transition-colors"
+                            className="group inline-flex items-center gap-1.5 text-xs text-[#F87171] hover:text-[#EF4444] px-2.5 py-1 rounded-md hover:bg-[#EF4444]/15 hover:shadow-[0_0_12px_rgba(239,68,68,0.25)] border border-transparent hover:border-[#EF4444]/30 transition-all duration-200"
                             title="Remove teammate"
                           >
-                            <Trash2 className="w-3.5 h-3.5" />
+                            <Trash2 className="w-3.5 h-3.5 transition-transform group-hover:scale-110" />
                             <span className="text-[11px] font-medium">Remove</span>
                           </button>
                         </div>
@@ -685,7 +685,7 @@ export const RegisterPage: React.FC = () => {
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                           {/* Teammate Name */}
                           <div className="sm:col-span-2 space-y-1">
-                            <label className="block text-xs font-medium text-[#F7FAFC]">
+                            <label className="block text-xs font-medium text-[#F0FDF9]">
                               Full name *
                             </label>
                             <input
@@ -694,17 +694,17 @@ export const RegisterPage: React.FC = () => {
                               value={tm.fullName}
                               onChange={(e) => updateTeammate(index, 'fullName', e.target.value)}
                               placeholder="Teammate full name"
-                              className="w-full h-10 px-3 rounded-md border border-[#2B2E32] bg-[#1B1D20] text-[#F7FAFC] placeholder:text-[#64748B] focus:border-[#5EE5BC] focus:ring-2 focus:ring-[#5EE5BC] focus:outline-none text-xs transition-all"
+                              className="w-full h-10 px-3.5 rounded-lg border border-[#00F5B8]/20 bg-[#051117]/85 backdrop-blur-md text-[#F0FDF9] placeholder:text-[#5A7E88] hover:border-[#00F5B8]/40 hover:bg-[#071720] focus:border-[#00F5B8] focus:ring-2 focus:ring-[#00F5B8]/30 focus:shadow-[0_0_16px_rgba(0,245,184,0.2)] focus:outline-none text-xs transition-all duration-200"
                             />
                           </div>
 
                           {/* Teammate Phone */}
                           <div className="space-y-1">
-                            <label className="block text-xs font-medium text-[#F7FAFC]">
+                            <label className="block text-xs font-medium text-[#F0FDF9]">
                               Mobile number *
                             </label>
-                            <div className="relative">
-                              <span className="absolute inset-y-0 left-0 pl-3 flex items-center text-[11px] font-semibold text-[#94A3B8] select-none">
+                            <div className="relative group">
+                              <span className="absolute inset-y-0 left-0 pl-3 flex items-center text-[11px] font-semibold text-[#5A7E88] group-focus-within:text-[#00F5B8] select-none transition-colors duration-200">
                                 +91
                               </span>
                               <input
@@ -713,14 +713,14 @@ export const RegisterPage: React.FC = () => {
                                 value={tm.phone}
                                 onChange={(e) => updateTeammate(index, 'phone', e.target.value)}
                                 placeholder="98401 00000"
-                                className="w-full h-10 pl-11 pr-3 rounded-md border border-[#2B2E32] bg-[#1B1D20] text-[#F7FAFC] placeholder:text-[#64748B] focus:border-[#5EE5BC] focus:ring-2 focus:ring-[#5EE5BC] focus:outline-none text-xs transition-all"
+                                className="w-full h-10 pl-11 pr-3 rounded-lg border border-[#00F5B8]/20 bg-[#051117]/85 backdrop-blur-md text-[#F0FDF9] placeholder:text-[#5A7E88] hover:border-[#00F5B8]/40 hover:bg-[#071720] focus:border-[#00F5B8] focus:ring-2 focus:ring-[#00F5B8]/30 focus:shadow-[0_0_16px_rgba(0,245,184,0.2)] focus:outline-none text-xs transition-all duration-200"
                               />
                             </div>
                           </div>
 
                           {/* Teammate Email */}
                           <div className="space-y-1">
-                            <label className="block text-xs font-medium text-[#F7FAFC]">
+                            <label className="block text-xs font-medium text-[#F0FDF9]">
                               Email address (for pass &amp; QR) *
                             </label>
                             <input
@@ -729,19 +729,19 @@ export const RegisterPage: React.FC = () => {
                               value={tm.email}
                               onChange={(e) => updateTeammate(index, 'email', e.target.value)}
                               placeholder="teammate@college.ac.in"
-                              className="w-full h-10 px-3 rounded-md border border-[#2B2E32] bg-[#1B1D20] text-[#F7FAFC] placeholder:text-[#64748B] focus:border-[#5EE5BC] focus:ring-2 focus:ring-[#5EE5BC] focus:outline-none text-xs transition-all"
+                              className="w-full h-10 px-3.5 rounded-lg border border-[#00F5B8]/20 bg-[#051117]/85 backdrop-blur-md text-[#F0FDF9] placeholder:text-[#5A7E88] hover:border-[#00F5B8]/40 hover:bg-[#071720] focus:border-[#00F5B8] focus:ring-2 focus:ring-[#00F5B8]/30 focus:shadow-[0_0_16px_rgba(0,245,184,0.2)] focus:outline-none text-xs transition-all duration-200"
                             />
                           </div>
 
                           {/* Teammate Gender */}
                           <div className="space-y-1">
-                            <label className="block text-xs font-medium text-[#F7FAFC]">
+                            <label className="block text-xs font-medium text-[#F0FDF9]">
                               Gender (hostel block) *
                             </label>
                             <select
                               value={tm.gender}
                               onChange={(e) => updateTeammate(index, 'gender', e.target.value as 'Male' | 'Female')}
-                              className="w-full h-10 px-3 rounded-md border border-[#2B2E32] bg-[#1B1D20] text-[#F7FAFC] focus:border-[#5EE5BC] focus:ring-2 focus:ring-[#5EE5BC] focus:outline-none text-xs transition-all"
+                              className="w-full h-10 px-3.5 rounded-lg border border-[#00F5B8]/20 bg-[#051117]/85 backdrop-blur-md text-[#F0FDF9] hover:border-[#00F5B8]/40 hover:bg-[#071720] focus:border-[#00F5B8] focus:ring-2 focus:ring-[#00F5B8]/30 focus:shadow-[0_0_16px_rgba(0,245,184,0.2)] focus:outline-none text-xs transition-all duration-200"
                             >
                               <option value="Male">Male (Boys Hostel Block)</option>
                               <option value="Female">Female (Girls Hostel Block)</option>
@@ -750,7 +750,7 @@ export const RegisterPage: React.FC = () => {
 
                           {/* Teammate Emergency Contact */}
                           <div className="space-y-1">
-                            <label className="block text-xs font-medium text-[#F7FAFC]">
+                            <label className="block text-xs font-medium text-[#F0FDF9]">
                               Emergency contact
                             </label>
                             <input
@@ -758,7 +758,7 @@ export const RegisterPage: React.FC = () => {
                               value={tm.emergencyContact}
                               onChange={(e) => updateTeammate(index, 'emergencyContact', e.target.value)}
                               placeholder="Parent / Guardian phone"
-                              className="w-full h-10 px-3 rounded-md border border-[#2B2E32] bg-[#1B1D20] text-[#F7FAFC] placeholder:text-[#64748B] focus:border-[#5EE5BC] focus:ring-2 focus:ring-[#5EE5BC] focus:outline-none text-xs transition-all"
+                              className="w-full h-10 px-3.5 rounded-lg border border-[#00F5B8]/20 bg-[#051117]/85 backdrop-blur-md text-[#F0FDF9] placeholder:text-[#5A7E88] hover:border-[#00F5B8]/40 hover:bg-[#071720] focus:border-[#00F5B8] focus:ring-2 focus:ring-[#00F5B8]/30 focus:shadow-[0_0_16px_rgba(0,245,184,0.2)] focus:outline-none text-xs transition-all duration-200"
                             />
                           </div>
                         </div>
@@ -769,7 +769,7 @@ export const RegisterPage: React.FC = () => {
                     <button
                       type="button"
                       onClick={addTeammate}
-                      className="w-full py-3 px-4 rounded-lg border border-dashed border-[#5EE5BC]/40 hover:border-[#5EE5BC] bg-[#5EE5BC]/5 hover:bg-[#5EE5BC]/10 text-[#5EE5BC] text-xs font-semibold flex items-center justify-center gap-2 transition-all"
+                      className="w-full py-3 px-4 rounded-xl border border-dashed border-[#00F5B8]/35 hover:border-[#00F5B8] bg-[#00F5B8]/5 hover:bg-[#00F5B8]/10 hover:shadow-[0_0_20px_rgba(0,245,184,0.18)] hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.99] text-[#00F5B8] text-xs font-semibold flex items-center justify-center gap-2 transition-all duration-200"
                     >
                       <UserPlus className="w-4 h-4" />
                       <span>+ Add Another Teammate (Member #{teammates.length + 2})</span>
@@ -780,15 +780,15 @@ export const RegisterPage: React.FC = () => {
             )}
 
             {/* Check-in & Check-out Dates */}
-            <div className="pt-5 border-t border-[#2B2E32] space-y-4">
-              <h3 className="text-base font-bold text-[#F7FAFC] flex items-center gap-2 font-heading tracking-tight">
-                <Calendar className="w-4 h-4 text-[#5EE5BC]" />
+            <div className="pt-5 border-t border-[#00F5B8]/15 space-y-4">
+              <h3 className="text-base font-bold text-[#F0FDF9] flex items-center gap-2 font-heading tracking-tight">
+                <Calendar className="w-4 h-4 text-[#00F5B8]" />
                 <span>Stay dates</span>
               </h3>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <label className="block text-[13px] font-medium text-[#F7FAFC]">
+                  <label className="block text-[13px] font-medium text-[#F0FDF9]">
                     Check-in date
                   </label>
                   <input
@@ -797,12 +797,12 @@ export const RegisterPage: React.FC = () => {
                     min={today}
                     value={checkInDate}
                     onChange={(e) => setCheckInDate(e.target.value)}
-                    className="w-full h-11 px-3.5 rounded-md border border-[#2B2E32] bg-[#1B1D20] text-[#F7FAFC] focus:border-[#5EE5BC] focus:ring-2 focus:ring-[#5EE5BC] focus:outline-none text-sm"
+                    className="w-full h-11 px-3.5 rounded-lg border border-[#00F5B8]/20 bg-[#051117]/85 backdrop-blur-md text-[#F0FDF9] hover:border-[#00F5B8]/45 hover:bg-[#071720] focus:border-[#00F5B8] focus:ring-2 focus:ring-[#00F5B8]/30 focus:shadow-[0_0_18px_rgba(0,245,184,0.2)] focus:outline-none text-sm transition-all duration-200"
                   />
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="block text-[13px] font-medium text-[#F7FAFC]">
+                  <label className="block text-[13px] font-medium text-[#F0FDF9]">
                     Check-out date
                   </label>
                   <input
@@ -811,7 +811,7 @@ export const RegisterPage: React.FC = () => {
                     min={checkInDate || today}
                     value={checkOutDate}
                     onChange={(e) => setCheckOutDate(e.target.value)}
-                    className="w-full h-11 px-3.5 rounded-md border border-[#2B2E32] bg-[#1B1D20] text-[#F7FAFC] focus:border-[#5EE5BC] focus:ring-2 focus:ring-[#5EE5BC] focus:outline-none text-sm"
+                    className="w-full h-11 px-3.5 rounded-lg border border-[#00F5B8]/20 bg-[#051117]/85 backdrop-blur-md text-[#F0FDF9] hover:border-[#00F5B8]/45 hover:bg-[#071720] focus:border-[#00F5B8] focus:ring-2 focus:ring-[#00F5B8]/30 focus:shadow-[0_0_18px_rgba(0,245,184,0.2)] focus:outline-none text-sm transition-all duration-200"
                   />
                 </div>
               </div>
@@ -833,7 +833,7 @@ export const RegisterPage: React.FC = () => {
               <button
                 type="submit"
                 disabled={isSubmitting || nights <= 0}
-                className="btn-primary w-full h-12 flex items-center justify-center gap-2.5 disabled:opacity-50 disabled:cursor-not-allowed text-base font-semibold"
+                className="btn-primary w-full h-12 flex items-center justify-center gap-2.5 disabled:opacity-40 disabled:cursor-not-allowed text-base font-bold shadow-[0_0_24px_rgba(0,245,184,0.35)] hover:shadow-[0_0_36px_rgba(0,245,184,0.55)] hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.99] transition-all duration-200 group"
               >
                 <span>
                   {isSubmitting
@@ -846,29 +846,29 @@ export const RegisterPage: React.FC = () => {
                     ? `Confirm team stay (${totalMembersCount} participants)`
                     : 'Confirm stay (free allotment)'}
                 </span>
-                <ArrowRight className="w-4 h-4" />
+                <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1" />
               </button>
             </div>
           </form>
         </TiltCard>
 
         {/* HELP & QUERY CONTACT SUPPORT DESK */}
-        <div className="rounded-lg bg-[#1B1D20] border border-[#2B2E32] shadow-[0_4px_24px_rgba(0,0,0,0.4)] p-6 sm:p-8 space-y-6">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#2B2E32]">
+        <div className="rounded-xl bg-[#061419]/80 backdrop-blur-xl border border-[#00F5B8]/20 shadow-[0_8px_32px_rgba(0,0,0,0.65),0_0_24px_rgba(0,245,184,0.06)] p-6 sm:p-8 space-y-6 relative overflow-hidden before:absolute before:inset-x-0 before:top-0 before:h-px before:bg-gradient-to-r before:from-transparent before:via-[#00F5B8]/40 before:to-transparent">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#00F5B8]/15">
             <div className="space-y-1">
-              <div className="inline-flex items-center gap-2 text-xs font-semibold text-[#5EE5BC] uppercase tracking-wider">
-                <HelpCircle className="w-4 h-4 text-[#5EE5BC]" />
+              <div className="inline-flex items-center gap-2 text-xs font-semibold text-[#00F5B8] uppercase tracking-wider">
+                <HelpCircle className="w-4 h-4 text-[#00F5B8]" />
                 <span>Accommodation Help Desk</span>
               </div>
-              <h3 className="text-lg sm:text-xl font-bold font-heading text-[#F7FAFC]">
+              <h3 className="text-lg sm:text-xl font-bold font-heading text-[#F0FDF9]">
                 Have queries about hostel allotment?
               </h3>
-              <p className="text-xs text-[#94A3B8]">
+              <p className="text-xs text-[#9FB9C1]">
                 Our student coordinators and accommodation staff are available to assist you.
               </p>
             </div>
-            <div className="flex items-center gap-2 text-xs text-[#94A3B8] bg-[#24262A] px-3 py-1.5 rounded-md border border-[#2B2E32] w-fit">
-              <Clock className="w-3.5 h-3.5 text-[#5EE5BC]" />
+            <div className="flex items-center gap-2 text-xs text-[#9FB9C1] bg-[#0B1E26]/90 px-3 py-1.5 rounded-lg border border-[#00F5B8]/20 w-fit">
+              <Clock className="w-3.5 h-3.5 text-[#00F5B8]" />
               <span>Desk Hours: 8:00 AM – 10:00 PM</span>
             </div>
           </div>
@@ -877,55 +877,55 @@ export const RegisterPage: React.FC = () => {
             {/* Phone Support */}
             <a
               href="tel:+919980745913"
-              className="group p-4 rounded-lg bg-[#24262A] border border-[#2B2E32] hover:border-[#5EE5BC]/40 transition-all duration-200 block"
+              className="group p-4 sm:p-5 rounded-xl bg-[#07161D]/75 backdrop-blur-md border border-[#00F5B8]/20 hover:border-[#00F5B8]/60 hover:bg-[#081F28]/90 hover:-translate-y-1 hover:shadow-[0_12px_36px_rgba(0,0,0,0.6),0_0_24px_rgba(0,245,184,0.2)] transition-all duration-200 block"
             >
               <div className="flex items-center gap-3 mb-2">
-                <span className="p-2 rounded-md bg-[#5EE5BC]/10 text-[#5EE5BC] group-hover:scale-110 transition-transform">
+                <span className="p-2 rounded-lg bg-[#00F5B8]/10 text-[#00F5B8] group-hover:scale-110 group-hover:bg-[#00F5B8]/20 group-hover:shadow-[0_0_12px_rgba(0,245,184,0.4)] transition-all duration-200">
                   <Phone className="w-4 h-4" />
                 </span>
-                <span className="text-xs font-medium text-[#94A3B8]">Helpline &amp; WhatsApp</span>
+                <span className="text-xs font-medium text-[#9FB9C1]">Helpline &amp; WhatsApp</span>
               </div>
-              <div className="text-base font-bold text-[#F7FAFC] font-mono group-hover:text-[#5EE5BC] transition-colors">
+              <div className="text-base font-bold text-[#F0FDF9] font-mono group-hover:text-[#00F5B8] transition-colors duration-200">
                 +91 99807 45913
               </div>
-              <span className="text-[11px] text-[#5EE5BC] font-medium mt-1 inline-flex items-center gap-1">
+              <span className="text-[11px] text-[#00F5B8] font-medium mt-1 inline-flex items-center gap-1">
                 <span>Tap to call / message</span>
-                <ArrowRight className="w-3 h-3 group-hover:translate-x-0.5 transition-transform" />
+                <ArrowRight className="w-3 h-3 group-hover:translate-x-1 transition-transform duration-200" />
               </span>
             </a>
 
             {/* Email Support */}
             <a
               href="mailto:pavan.b.m1598@gmail.com?subject=Ignitron%202K26%20Hostel%20Accommodation%20Query"
-              className="group p-4 rounded-lg bg-[#24262A] border border-[#2B2E32] hover:border-[#5EE5BC]/40 transition-all duration-200 block"
+              className="group p-4 sm:p-5 rounded-xl bg-[#07161D]/75 backdrop-blur-md border border-[#00F5B8]/20 hover:border-[#00F5B8]/60 hover:bg-[#081F28]/90 hover:-translate-y-1 hover:shadow-[0_12px_36px_rgba(0,0,0,0.6),0_0_24px_rgba(0,245,184,0.2)] transition-all duration-200 block"
             >
               <div className="flex items-center gap-3 mb-2">
-                <span className="p-2 rounded-md bg-[#5EE5BC]/10 text-[#5EE5BC] group-hover:scale-110 transition-transform">
+                <span className="p-2 rounded-lg bg-[#00F5B8]/10 text-[#00F5B8] group-hover:scale-110 group-hover:bg-[#00F5B8]/20 group-hover:shadow-[0_0_12px_rgba(0,245,184,0.4)] transition-all duration-200">
                   <Mail className="w-4 h-4" />
                 </span>
-                <span className="text-xs font-medium text-[#94A3B8]">Official Inquiries</span>
+                <span className="text-xs font-medium text-[#9FB9C1]">Official Inquiries</span>
               </div>
-              <div className="text-sm font-bold text-[#F7FAFC] truncate group-hover:text-[#5EE5BC] transition-colors" title="pavan.b.m1598@gmail.com">
+              <div className="text-sm font-bold text-[#F0FDF9] truncate group-hover:text-[#00F5B8] transition-colors duration-200" title="pavan.b.m1598@gmail.com">
                 pavan.b.m1598@gmail.com
               </div>
-              <span className="text-[11px] text-[#5EE5BC] font-medium mt-1 inline-flex items-center gap-1">
+              <span className="text-[11px] text-[#00F5B8] font-medium mt-1 inline-flex items-center gap-1">
                 <span>Send direct email</span>
-                <ArrowRight className="w-3 h-3 group-hover:translate-x-0.5 transition-transform" />
+                <ArrowRight className="w-3 h-3 group-hover:translate-x-1 transition-transform duration-200" />
               </span>
             </a>
 
             {/* Campus Desk Location */}
-            <div className="p-4 rounded-lg bg-[#24262A] border border-[#2B2E32] sm:col-span-2 lg:col-span-1">
+            <div className="group p-4 sm:p-5 rounded-xl bg-[#07161D]/75 backdrop-blur-md border border-[#00F5B8]/20 hover:border-[#00F5B8]/40 hover:bg-[#081F28]/90 transition-all duration-200 sm:col-span-2 lg:col-span-1">
               <div className="flex items-center gap-3 mb-2">
-                <span className="p-2 rounded-md bg-[#5EE5BC]/10 text-[#5EE5BC]">
+                <span className="p-2 rounded-lg bg-[#00F5B8]/10 text-[#00F5B8] group-hover:scale-110 group-hover:bg-[#00F5B8]/20 transition-all duration-200">
                   <MapPin className="w-4 h-4" />
                 </span>
-                <span className="text-xs font-medium text-[#94A3B8]">Campus Location</span>
+                <span className="text-xs font-medium text-[#9FB9C1]">Campus Location</span>
               </div>
-              <div className="text-xs font-semibold text-[#F7FAFC] leading-snug">
+              <div className="text-xs font-semibold text-[#F0FDF9] leading-snug">
                 Hostel Allocation Center
               </div>
-              <div className="text-[11px] text-[#94A3B8] mt-0.5">
+              <div className="text-[11px] text-[#9FB9C1] mt-0.5">
                 Main Campus Reception &amp; Boys/Girls Blocks
               </div>
             </div>

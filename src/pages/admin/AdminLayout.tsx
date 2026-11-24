@@ -99,13 +99,13 @@ export const AdminLayout: React.FC = () => {
                   key={item.path}
                   to={item.path}
                   onClick={() => setMobileMenuOpen(false)}
-                  className={`flex items-center gap-3 px-3.5 py-2.5 rounded-md text-xs font-medium transition-all ${
+                  className={`group flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-xs font-medium transition-all duration-200 ${
                     isActive
-                      ? 'bg-[#00F5B8]/10 text-[#00F5B8] font-semibold border border-[#00F5B8]/25 shadow-[0_0_12px_rgba(0,245,184,0.15)]'
-                      : 'text-[#9FB9C1] hover:bg-[#061419]/70 hover:text-[#F0FDF9]'
+                      ? 'bg-[#00F5B8]/15 text-[#00F5B8] font-bold border border-[#00F5B8]/30 shadow-[0_0_16px_rgba(0,245,184,0.2)]'
+                      : 'text-[#9FB9C1] hover:bg-[#00F5B8]/10 hover:text-[#00F5B8] hover:border hover:border-[#00F5B8]/20 hover:translate-x-1 border border-transparent'
                   }`}
                 >
-                  <Icon className="w-4 h-4" />
+                  <Icon className="w-4 h-4 transition-transform duration-200 group-hover:scale-110" />
                   <span>{item.label}</span>
                 </Link>
               );

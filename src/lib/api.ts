@@ -19,7 +19,27 @@ import type {
   EmailOutboxItem,
   DashboardStats,
   PaymentStatus,
+  LogicalVerificationStatus,
+  RegistrationImage,
+  ImageUploadSource,
 } from '../types';
+
+export function mapToLogicalStatus(
+  status: PaymentStatus,
+  screenshotPath?: string | null,
+  screenshotReviewReason?: string | null
+): LogicalVerificationStatus {
+  if (status === 'paid' || status === 'paid_at_desk') {
+    return 'CONFIRMED';
+  }
+  if (status === 'under_review') {
+    return 'PENDING';
+  }
+  if (status === 'failed' && (screenshotReviewReason || screenshotPath)) {
+    return 'REJECTED';
+  }
+  return 'NOT_SUBMITTED';
+}
 
 // =============================================================================
 // PUBLIC APIS (Guest Flows)
@@ -848,35 +868,59 @@ export async function devSimulatePayment(
   }
 }
 
+export interface UploadScreenshotOptions {
+  uploadSource?: ImageUploadSource;
+  originalFileSize?: number;
+  compressedFileSize?: number;
+  compressionPercentage?: number;
+  imageWidth?: number;
+  imageHeight?: number;
+  imageFormat?: string;
+  sha256Hash?: string;
+}
+
 export async function uploadScreenshot(
   scanToken: string,
   base64Image: string,
-  userNote?: string
-): Promise<{ success: boolean; status: PaymentStatus; message: string }> {
-  // Edge Function upload
+  userNote?: string,
+  options?: UploadScreenshotOptions
+): Promise<{
+  success: boolean;
+  status: PaymentStatus;
+  logicalStatus: LogicalVerificationStatus;
+  message: string;
+  storagePath?: string;
+  storageBucket?: string;
+}> {
+  // 1. Edge Function upload
   try {
     const { data, error } = await supabase.functions.invoke('upload-screenshot', {
-      body: { scanToken, base64Image, userNote },
+      body: { scanToken, base64Image, userNote, ...options },
     });
-    if (!error && data && data.success) return data;
+    if (!error && data && data.success) {
+      return {
+        ...data,
+        logicalStatus: 'PENDING',
+      };
+    }
   } catch (e) {
     console.warn('upload-screenshot edge function invoke failed, fallback to direct upload:', e);
   }
 
-  // Direct storage upload
+  // 2. Direct storage upload fallback
   const clean = scanToken.trim();
   const { data: reg, error: fetchErr } = await supabase
     .from('registrations')
-    .select('id')
+    .select('id, reference_id')
     .or(`scan_token.eq.${clean},reference_id.eq.${clean}`)
     .single();
 
   if (fetchErr || !reg) throw new Error('Registration not found');
 
   const match = base64Image.match(/^data:(image\/[a-zA-Z+]+);base64,(.+)$/);
-  const mimeType = match ? match[1] : 'image/jpeg';
+  const mimeType = match ? match[1] : (options?.imageFormat || 'image/webp');
   const rawBase64 = match ? match[2] : base64Image;
-  const fileExt = mimeType.split('/')[1] || 'jpg';
+  const fileExt = mimeType.split('/')[1] || 'webp';
 
   const byteCharacters = atob(rawBase64);
   const byteNumbers = new Array(byteCharacters.length);
@@ -885,32 +929,151 @@ export async function uploadScreenshot(
   }
   const byteArray = new Uint8Array(byteNumbers);
 
-  const filePath = `${reg.id}/${Date.now()}.${fileExt}`;
-  const { error: uploadErr } = await supabase.storage
-    .from('payment-screenshots')
+  const source = options?.uploadSource || 'student';
+  const folder =
+    source === 'staff'
+      ? 'payment-proofs/staff-captures'
+      : source === 'admin'
+      ? 'payment-proofs/admin-captures'
+      : 'payment-proofs/student-uploads';
+
+  const filePath = `${folder}/${reg.id}/${Date.now()}_proof.${fileExt}`;
+  let bucketUsed = 'accommodation-assets';
+
+  let { error: uploadErr } = await supabase.storage
+    .from(bucketUsed)
     .upload(filePath, byteArray, {
       contentType: mimeType,
       upsert: true,
     });
 
   if (uploadErr) {
-    console.error('Storage upload error:', uploadErr);
+    // Fallback to legacy bucket
+    bucketUsed = 'payment-screenshots';
+    const legacyPath = `${reg.id}/${Date.now()}.${fileExt}`;
+    const { error: legacyErr } = await supabase.storage
+      .from(bucketUsed)
+      .upload(legacyPath, byteArray, {
+        contentType: mimeType,
+        upsert: true,
+      });
+
+    if (legacyErr) {
+      console.error('Storage upload error on both buckets:', uploadErr, legacyErr);
+    }
   }
 
+  // Record image in registration_images if table exists
+  try {
+    await supabase.from('registration_images').insert({
+      registration_id: reg.id,
+      storage_bucket: bucketUsed,
+      storage_path: filePath,
+      image_type: 'payment_proof',
+      upload_source: source,
+      original_file_size: options?.originalFileSize || byteArray.length,
+      compressed_file_size: options?.compressedFileSize || byteArray.length,
+      compression_percentage: options?.compressionPercentage || 0,
+      image_format: mimeType,
+      image_width: options?.imageWidth || null,
+      image_height: options?.imageHeight || null,
+      sha256_hash: options?.sha256Hash || null,
+    });
+  } catch (imgErr) {
+    console.warn('Note on registration_images insertion:', imgErr);
+  }
+
+  // Update registration
   await supabase
     .from('registrations')
     .update({
       payment_status: 'under_review',
       screenshot_path: filePath,
-      admin_note: userNote ? `Participant: ${userNote}` : null,
+      admin_note: userNote ? `[${source.toUpperCase()}] ${userNote}` : null,
+      screenshot_review_reason: null,
     })
     .eq('id', reg.id);
 
   return {
     success: true,
     status: 'under_review',
-    message: 'Payment proof submitted for review by hostel administration.',
+    logicalStatus: 'PENDING',
+    storagePath: filePath,
+    storageBucket: bucketUsed,
+    message:
+      'Payment verification is in progress. Our committee will review your payment details. If your payment is successfully verified, you will receive your accommodation QR code and confirmation email. Please wait for confirmation from the committee.',
   };
+}
+
+export async function getSignedScreenshotUrl(
+  filePath: string,
+  bucket = 'accommodation-assets',
+  expiresIn = 3600
+): Promise<string | null> {
+  if (!filePath) return null;
+
+  // Try via edge function first (allows admin access without exposing storage keys)
+  try {
+    const { data, error } = await supabase.functions.invoke(
+      `review-screenshot?path=${encodeURIComponent(filePath)}`,
+      { method: 'GET' }
+    );
+    if (!error && data?.signedUrl) {
+      return data.signedUrl;
+    }
+  } catch {}
+
+  // Direct client storage signed URL
+  const bucketName = filePath.startsWith('payment-proofs')
+    ? 'accommodation-assets'
+    : bucket || 'accommodation-assets';
+
+  const { data, error } = await supabase.storage
+    .from(bucketName)
+    .createSignedUrl(filePath, expiresIn);
+
+  if (!error && data?.signedUrl) {
+    return data.signedUrl;
+  }
+
+  // Fallback to legacy bucket
+  const { data: fallbackData } = await supabase.storage
+    .from('payment-screenshots')
+    .createSignedUrl(filePath, expiresIn);
+
+  return fallbackData?.signedUrl || null;
+}
+
+export async function getRegistrationImages(
+  registrationId: string
+): Promise<RegistrationImage[]> {
+  try {
+    const { data, error } = await supabase
+      .from('registration_images')
+      .select('*')
+      .eq('registration_id', registrationId)
+      .order('created_at', { ascending: false });
+
+    if (error || !data) return [];
+
+    const imagesWithUrls = await Promise.all(
+      data.map(async (img) => {
+        const signedUrl = await getSignedScreenshotUrl(
+          img.storage_path,
+          img.storage_bucket
+        );
+        return {
+          ...img,
+          signedUrl: signedUrl || undefined,
+        };
+      })
+    );
+
+    return imagesWithUrls;
+  } catch (e) {
+    console.warn('Could not query registration_images:', e);
+    return [];
+  }
 }
 
 export async function sendConfirmationEmail(

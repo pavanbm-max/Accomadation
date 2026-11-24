@@ -41,11 +41,11 @@ export function DataTable<T extends { id: string | number }>({
   const paginatedData = filteredData.slice(startIndex, startIndex + pageSize);
 
   return (
-    <div className="rounded-lg bg-[#1B1D20] border border-[#2B2E32] shadow-[0_4px_24px_rgba(0,0,0,0.4)] overflow-hidden text-[#F7FAFC]">
+    <div className="rounded-xl bg-[#061419]/80 backdrop-blur-xl border border-[#00F5B8]/20 shadow-[0_8px_32px_rgba(0,0,0,0.65)] overflow-hidden text-[#F0FDF9]">
       {/* Table toolbar */}
-      <div className="p-4 border-b border-[#2B2E32] flex flex-col sm:flex-row items-center justify-between gap-3 bg-[#151618]">
-        <div className="relative w-full sm:w-72">
-          <Search className="w-4 h-4 text-[#94A3B8] absolute left-3 top-2.5" />
+      <div className="p-4 border-b border-[#00F5B8]/15 flex flex-col sm:flex-row items-center justify-between gap-3 bg-[#040E12]/80">
+        <div className="relative w-full sm:w-72 group">
+          <Search className="w-4 h-4 text-[#5A7E88] group-focus-within:text-[#00F5B8] transition-colors duration-200 absolute left-3 top-2.5" />
           <input
             type="text"
             value={query}
@@ -54,7 +54,7 @@ export function DataTable<T extends { id: string | number }>({
               setCurrentPage(1);
             }}
             placeholder={searchPlaceholder}
-            className="w-full pl-9 pr-4 py-2 text-xs rounded-md border border-[#2B2E32] bg-[#1B1D20] text-[#F7FAFC] placeholder:text-[#64748B] focus:outline-none focus:ring-2 focus:ring-[#5EE5BC] focus:border-[#5EE5BC]"
+            className="w-full pl-9 pr-4 py-2 text-xs rounded-lg border border-[#00F5B8]/20 bg-[#051117]/85 text-[#F0FDF9] placeholder:text-[#5A7E88] hover:border-[#00F5B8]/40 hover:bg-[#071720] focus:outline-none focus:ring-2 focus:ring-[#00F5B8]/30 focus:border-[#00F5B8] focus:shadow-[0_0_14px_rgba(0,245,184,0.2)] transition-all duration-200"
           />
         </div>
 
@@ -69,7 +69,7 @@ export function DataTable<T extends { id: string | number }>({
       <div className="overflow-x-auto">
         <table className="w-full text-left border-collapse text-sm">
           <thead>
-            <tr className="border-b border-[#2B2E32] bg-[#151618] text-[#94A3B8] text-xs font-medium">
+            <tr className="border-b border-[#00F5B8]/15 bg-[#040E12]/90 text-[#9FB9C1] text-xs font-medium">
               {columns.map((col) => (
                 <th key={col.key} className={`py-3 px-4 ${col.className || ''}`}>
                   {col.header}
@@ -78,12 +78,12 @@ export function DataTable<T extends { id: string | number }>({
               {actions && <th className="py-3 px-4 text-right">Actions</th>}
             </tr>
           </thead>
-          <tbody className="divide-y divide-[#2B2E32] text-[#F7FAFC] text-xs">
+          <tbody className="divide-y divide-[#00F5B8]/10 text-[#F0FDF9] text-xs">
             {paginatedData.length > 0 ? (
               paginatedData.map((item) => (
                 <tr
                   key={item.id}
-                  className="hover:bg-[#24262A] transition-colors"
+                  className="hover:bg-[#00F5B8]/[0.05] transition-colors duration-150"
                 >
                   {columns.map((col) => (
                     <td key={col.key} className={`py-3 px-4 ${col.className || ''}`}>
@@ -97,9 +97,9 @@ export function DataTable<T extends { id: string | number }>({
               <tr>
                 <td
                   colSpan={columns.length + (actions ? 1 : 0)}
-                  className="py-12 text-center text-[#94A3B8]"
+                  className="py-12 text-center text-[#9FB9C1]"
                 >
-                  <Inbox className="w-8 h-8 mx-auto text-[#64748B] mb-2" />
+                  <Inbox className="w-8 h-8 mx-auto text-[#5A7E88] mb-2" />
                   <span>{emptyMessage}</span>
                 </td>
               </tr>
@@ -110,18 +110,18 @@ export function DataTable<T extends { id: string | number }>({
 
       {/* Pagination */}
       {totalPages > 1 && (
-        <div className="p-3 border-t border-[#2B2E32] flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#94A3B8] bg-[#151618]">
+        <div className="p-3 border-t border-[#00F5B8]/15 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#9FB9C1] bg-[#040E12]/80">
           <div>
-            Showing <span className="font-semibold text-[#F7FAFC]">{startIndex + 1}</span> to{' '}
-            <span className="font-semibold text-[#F7FAFC]">{Math.min(startIndex + pageSize, filteredData.length)}</span> of{' '}
-            <span className="font-semibold text-[#F7FAFC]">{filteredData.length}</span> results
+            Showing <span className="font-semibold text-[#F0FDF9]">{startIndex + 1}</span> to{' '}
+            <span className="font-semibold text-[#F0FDF9]">{Math.min(startIndex + pageSize, filteredData.length)}</span> of{' '}
+            <span className="font-semibold text-[#F0FDF9]">{filteredData.length}</span> results
           </div>
 
           <div className="flex items-center gap-1.5">
             <button
               onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
               disabled={currentPage === 1}
-              className="p-1.5 rounded-md border border-[#2B2E32] bg-[#24262A] text-[#F7FAFC] hover:border-[#5EE5BC]/40 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+              className="p-1.5 rounded-lg border border-[#00F5B8]/20 bg-[#061419] text-[#F0FDF9] hover:border-[#00F5B8]/50 hover:bg-[#00F5B8]/10 hover:text-[#00F5B8] hover:-translate-y-0.5 active:translate-y-0 disabled:opacity-30 disabled:cursor-not-allowed transition-all duration-150"
             >
               <ChevronLeft className="w-4 h-4" />
             </button>
@@ -131,7 +131,7 @@ export function DataTable<T extends { id: string | number }>({
             <button
               onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
               disabled={currentPage === totalPages}
-              className="p-1.5 rounded-md border border-[#2B2E32] bg-[#24262A] text-[#F7FAFC] hover:border-[#5EE5BC]/40 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+              className="p-1.5 rounded-lg border border-[#00F5B8]/20 bg-[#061419] text-[#F0FDF9] hover:border-[#00F5B8]/50 hover:bg-[#00F5B8]/10 hover:text-[#00F5B8] hover:-translate-y-0.5 active:translate-y-0 disabled:opacity-30 disabled:cursor-not-allowed transition-all duration-150"
             >
               <ChevronRight className="w-4 h-4" />
             </button>

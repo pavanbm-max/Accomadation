@@ -7,6 +7,7 @@ import { LogoPlaceholder } from '../components/LogoPlaceholder';
 import { getRegistrationPublic, staffCheckIn } from '../lib/api';
 import { formatINR, formatDate, formatDateTime } from '../lib/formatters';
 import type { PublicRegistration } from '../types';
+import { CameraCaptureModal } from '../components/CameraCaptureModal';
 import jsQR from 'jsqr';
 import confetti from 'canvas-confetti';
 import { 
@@ -46,6 +47,7 @@ export const QrScanPage: React.FC = () => {
   const [registration, setRegistration] = useState<PublicRegistration | null>(null);
   const [loading, setLoading] = useState(false);
   const [checkingIn, setCheckingIn] = useState(false);
+  const [showStaffCamera, setShowStaffCamera] = useState(false);
 
   // Live Camera Scanner State
   const [cameraActive, setCameraActive] = useState(false);
@@ -647,49 +649,49 @@ export const QrScanPage: React.FC = () => {
 
         {/* Manual Reference Lookup Input Form */}
         <form onSubmit={handleSearch} className="flex gap-2">
-          <div className="relative flex-1">
-            <Search className="w-4 h-4 text-[#94A3B8] absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <div className="relative flex-1 group">
+            <Search className="w-4 h-4 text-[#5A7E88] group-focus-within:text-[#00F5B8] transition-colors duration-200 absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={inputToken}
               onChange={(e) => setInputToken(e.target.value)}
               placeholder="Enter Reference ID (e.g. HST-2026-000001) or scan token..."
-              className="w-full pl-10 pr-4 py-2.5 rounded-md bg-[#1B1D20] border border-[#2B2E32] text-sm text-[#F7FAFC] placeholder-[#94A3B8] font-mono focus:outline-none focus:border-[#5EE5BC] focus:ring-1 focus:ring-[#5EE5BC] transition-colors"
+              className="w-full pl-10 pr-4 py-2.5 rounded-lg bg-[#051117]/85 backdrop-blur-md border border-[#00F5B8]/20 text-sm text-[#F0FDF9] placeholder-[#5A7E88] font-mono hover:border-[#00F5B8]/40 hover:bg-[#071720] focus:outline-none focus:border-[#00F5B8] focus:ring-2 focus:ring-[#00F5B8]/30 focus:shadow-[0_0_18px_rgba(0,245,184,0.2)] transition-all duration-200"
             />
           </div>
           <button
             type="submit"
             disabled={loading || !inputToken.trim()}
-            className="btn-primary px-5 py-2.5 rounded-md text-xs font-semibold disabled:opacity-50 flex items-center gap-1.5"
+            className="btn-primary px-5 py-2.5 rounded-lg text-xs font-bold disabled:opacity-40 flex items-center gap-1.5 shadow-[0_0_16px_rgba(0,245,184,0.3)] hover:shadow-[0_0_24px_rgba(0,245,184,0.45)] hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98] transition-all duration-200 group"
           >
             <span>Lookup</span>
-            <ArrowRight className="w-3.5 h-3.5" />
+            <ArrowRight className="w-3.5 h-3.5 transition-transform duration-200 group-hover:translate-x-0.5" />
           </button>
         </form>
 
         {/* Loading Spinner */}
         {loading && (
           <div className="py-12 text-center space-y-3">
-            <div className="w-7 h-7 rounded-full border-2 border-[#5EE5BC] border-t-transparent animate-spin mx-auto" />
-            <span className="text-xs text-[#94A3B8]">Retrieving participant accommodation record...</span>
+            <div className="w-7 h-7 rounded-full border-2 border-[#00F5B8] border-t-transparent animate-spin mx-auto" />
+            <span className="text-xs text-[#9FB9C1]">Retrieving participant accommodation record...</span>
           </div>
         )}
 
         {/* Scanned Participant Registration Record Card */}
         {registration && !loading ? (
-          <div className="rounded-lg bg-[#1B1D20] border border-[#2B2E32] shadow-[0_4px_24px_rgba(0,0,0,0.4)] p-6 space-y-5">
+          <div className="rounded-xl bg-[#061419]/80 backdrop-blur-xl border border-[#00F5B8]/20 shadow-[0_8px_32px_rgba(0,0,0,0.65)] hover:border-[#00F5B8]/35 transition-all duration-300 p-6 space-y-5 relative overflow-hidden before:absolute before:inset-x-0 before:top-0 before:h-px before:bg-gradient-to-r before:from-transparent before:via-[#00F5B8]/40 before:to-transparent">
             {/* Card Header */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#2B2E32]">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#00F5B8]/15">
               <div>
-                <span className="text-xs text-[#94A3B8] block">Allotment Reference</span>
-                <span className="font-mono text-xl font-bold text-[#F7FAFC] tracking-wider">
+                <span className="text-xs text-[#9FB9C1] block">Allotment Reference</span>
+                <span className="font-mono text-xl font-bold text-[#F0FDF9] tracking-wider">
                   {registration.referenceId}
                 </span>
-                <div className="text-xs text-[#94A3B8] flex items-center gap-1.5 mt-1">
-                  <Building className="w-3.5 h-3.5 text-[#5EE5BC]" />
+                <div className="text-xs text-[#9FB9C1] flex items-center gap-1.5 mt-1">
+                  <Building className="w-3.5 h-3.5 text-[#00F5B8]" />
                   <span>{registration.collegeOrOrganisation}</span>
                   {registration.gender && (
-                    <span className="font-semibold text-[#F7FAFC]">
+                    <span className="font-semibold text-[#F0FDF9]">
                       • {registration.gender} Block
                     </span>
                   )}
@@ -699,56 +701,56 @@ export const QrScanPage: React.FC = () => {
             </div>
 
             {/* Guest Details */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs bg-[#24262A] p-4 rounded-md border border-[#2B2E32]">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs bg-[#0B1E26]/80 p-4 rounded-xl border border-[#00F5B8]/15">
               <div>
-                <span className="text-[#94A3B8] block font-medium">Participant Name</span>
-                <span className="text-sm font-bold text-[#F7FAFC] font-heading mt-0.5 block">
+                <span className="text-[#9FB9C1] block font-medium">Participant Name</span>
+                <span className="text-sm font-bold text-[#F0FDF9] font-heading mt-0.5 block">
                   {registration.fullName}
                 </span>
               </div>
               <div>
-                <span className="text-[#94A3B8] block font-medium">Registered Phone</span>
-                <span className="font-mono text-[#F7FAFC] mt-0.5 block">
+                <span className="text-[#9FB9C1] block font-medium">Registered Phone</span>
+                <span className="font-mono text-[#F0FDF9] mt-0.5 block">
                   {registration.phone || '—'}
                 </span>
               </div>
               <div>
-                <span className="text-[#94A3B8] block font-medium">Email</span>
-                <span className="text-[#F7FAFC] mt-0.5 block truncate" title={registration.email}>
+                <span className="text-[#9FB9C1] block font-medium">Email</span>
+                <span className="text-[#F0FDF9] mt-0.5 block truncate" title={registration.email}>
                   {registration.email || '—'}
                 </span>
               </div>
               <div>
-                <span className="text-[#94A3B8] block font-medium">Emergency Contact</span>
-                <span className="font-mono text-[#F7FAFC] mt-0.5 block">
+                <span className="text-[#9FB9C1] block font-medium">Emergency Contact</span>
+                <span className="font-mono text-[#F0FDF9] mt-0.5 block">
                   {registration.emergencyContact || '—'}
                 </span>
               </div>
             </div>
 
             {/* Stay & Duration Breakdown */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs bg-[#24262A] p-4 rounded-md border border-[#2B2E32]">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs bg-[#0B1E26]/80 p-4 rounded-xl border border-[#00F5B8]/15">
               <div>
-                <span className="text-[#94A3B8] block font-medium">Check-in Date</span>
-                <span className="font-semibold text-[#F7FAFC] mt-0.5 block">
+                <span className="text-[#9FB9C1] block font-medium">Check-in Date</span>
+                <span className="font-semibold text-[#F0FDF9] mt-0.5 block">
                   {formatDate(registration.checkInDate)}
                 </span>
               </div>
               <div>
-                <span className="text-[#94A3B8] block font-medium">Check-out Date</span>
-                <span className="font-semibold text-[#F7FAFC] mt-0.5 block">
+                <span className="text-[#9FB9C1] block font-medium">Check-out Date</span>
+                <span className="font-semibold text-[#F0FDF9] mt-0.5 block">
                   {formatDate(registration.checkOutDate)}
                 </span>
               </div>
               <div>
-                <span className="text-[#94A3B8] block font-medium">Stay Duration</span>
-                <span className="font-semibold text-[#F7FAFC] font-mono mt-0.5 block">
+                <span className="text-[#9FB9C1] block font-medium">Stay Duration</span>
+                <span className="font-semibold text-[#F0FDF9] font-mono mt-0.5 block">
                   {registration.nights} night(s)
                 </span>
               </div>
               <div>
-                <span className="text-[#94A3B8] block font-medium">Amount</span>
-                <span className="font-bold text-[#5EE5BC] font-mono text-sm mt-0.5 block drop-shadow-[0_0_8px_rgba(94,229,188,0.25)]">
+                <span className="text-[#9FB9C1] block font-medium">Amount</span>
+                <span className="font-bold text-[#00F5B8] font-mono text-sm mt-0.5 block drop-shadow-[0_0_8px_rgba(0,245,184,0.35)]">
                   {formatINR(registration.amount)}
                 </span>
               </div>
@@ -778,8 +780,8 @@ export const QrScanPage: React.FC = () => {
               ) : registration.isPaid || registration.paymentStatus === 'paid' || registration.paymentStatus === 'paid_at_desk' ? (
                 /* Eligible for check-in */
                 <div className="space-y-4">
-                  <div className="p-3.5 rounded-md bg-[#5EE5BC]/10 border border-[#5EE5BC]/25 text-[#5EE5BC] text-xs flex items-center gap-2">
-                    <Shield className="w-4 h-4 text-[#5EE5BC] flex-shrink-0" />
+                  <div className="p-3.5 rounded-xl bg-[#00F5B8]/10 border border-[#00F5B8]/25 text-[#00F5B8] text-xs flex items-center gap-2">
+                    <Shield className="w-4 h-4 text-[#00F5B8] flex-shrink-0" />
                     <span>
                       Payment verified. Participant is eligible for hostel room key allotment.
                     </span>
@@ -788,7 +790,7 @@ export const QrScanPage: React.FC = () => {
                   <button
                     onClick={handleCheckIn}
                     disabled={checkingIn}
-                    className="w-full py-3.5 px-6 rounded-md bg-[#5EE5BC] hover:bg-[#48D9AD] active:bg-[#36C79A] text-[#0C1D18] font-bold text-sm shadow-[0_0_24px_rgba(94,229,188,0.3)] transition-all flex items-center justify-center gap-2 disabled:opacity-50"
+                    className="w-full py-3.5 px-6 rounded-xl bg-gradient-to-r from-[#00F5B8] to-[#00C49F] hover:from-[#38FFC8] hover:to-[#00E5B3] active:from-[#00C49F] active:to-[#00A887] text-[#021713] font-bold text-sm shadow-[0_0_24px_rgba(0,245,184,0.35)] hover:shadow-[0_0_36px_rgba(0,245,184,0.55)] hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.99] transition-all duration-200 flex items-center justify-center gap-2 disabled:opacity-40"
                   >
                     <UserCheck className="w-4 h-4" />
                     <span>
@@ -798,21 +800,31 @@ export const QrScanPage: React.FC = () => {
                 </div>
               ) : (
                 /* Unpaid stay warning */
-                <div className="p-4 rounded-md bg-[#AB252C]/15 border border-[#AB252C]/30 text-[#F87171] space-y-3">
+                <div className="p-4 rounded-xl bg-[#AB252C]/15 border border-[#AB252C]/30 text-[#F87171] space-y-3">
                   <div className="flex items-center gap-2 font-bold text-sm font-heading">
                     <Lock className="w-4 h-4 text-[#F87171]" />
                     <span>Check-in blocked: Payment incomplete</span>
                   </div>
-                  <p className="text-xs leading-relaxed">
-                    This registration has status <strong className="uppercase">{registration.paymentStatus}</strong>.
+                  <p className="text-xs leading-relaxed text-[#FCA5A5]">
+                    This registration has status <strong className="uppercase font-mono">{registration.paymentStatus}</strong>.
                     Per Hostel Golden Rule, room check-in can only be granted to paid stays.
                   </p>
-                  <div className="pt-2">
+                  
+                  {/* Staff Camera Capture Action */}
+                  <div className="pt-1 flex flex-col sm:flex-row gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setShowStaffCamera(true)}
+                      className="flex-1 py-2.5 px-3.5 rounded-lg bg-[#00F5B8] hover:bg-[#48D9AD] text-[#0C1D18] font-bold text-xs flex items-center justify-center gap-2 shadow-[0_0_16px_rgba(0,245,184,0.3)] transition-all"
+                    >
+                      <Camera className="w-4 h-4" />
+                      <span>Capture Payment Proof (Desk Camera)</span>
+                    </button>
                     <Link
                       to="/admin/registrations"
-                      className="btn-secondary inline-flex items-center gap-1.5 text-xs font-semibold py-2 px-3 rounded-md"
+                      className="btn-secondary inline-flex items-center justify-center gap-1.5 text-xs font-semibold py-2 px-3 rounded-lg hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200"
                     >
-                      <span>Collect fee / resolve in admin portal →</span>
+                      <span>Admin portal →</span>
                     </Link>
                   </div>
                 </div>
@@ -821,13 +833,35 @@ export const QrScanPage: React.FC = () => {
           </div>
         ) : null}
 
+        {/* Staff Desk Camera Modal */}
+        {showStaffCamera && registration && (
+          <CameraCaptureModal
+            isOpen={showStaffCamera}
+            registrationId={registration.id || ''}
+            referenceId={registration.referenceId}
+            studentName={registration.fullName}
+            scanToken={registration.scanToken}
+            userRole="staff"
+            onClose={() => setShowStaffCamera(false)}
+            onUploadComplete={() => {
+              toastSuccess(`Payment proof captured for ${registration.fullName}. Sent to Admin for review.`);
+              setShowStaffCamera(false);
+              if (activeToken) {
+                getRegistrationPublic(activeToken).then((fresh) => {
+                  if (fresh) setRegistration(fresh);
+                }).catch(() => {});
+              }
+            }}
+          />
+        )}
+
         {/* Desk Terminal Support Bar */}
-        <div className="pt-4 border-t border-[#2B2E32] flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-[#94A3B8]">
+        <div className="pt-4 border-t border-[#00F5B8]/15 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-[#9FB9C1]">
           <div className="flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-[#5EE5BC]" />
-            <span>Terminal Coordinator Hotline: <a href="tel:+919980745913" className="text-[#F7FAFC] font-mono hover:text-[#5EE5BC] font-semibold">+91 99807 45913</a></span>
+            <span className="w-2 h-2 rounded-full bg-[#00F5B8] shadow-[0_0_8px_rgba(0,245,184,0.6)]" />
+            <span>Terminal Coordinator Hotline: <a href="tel:+919980745913" className="text-[#F0FDF9] font-mono hover:text-[#00F5B8] font-semibold transition-colors">+91 99807 45913</a></span>
           </div>
-          <a href="mailto:pavan.b.m1598@gmail.com" className="text-[#94A3B8] hover:text-[#5EE5BC] text-[11px]">
+          <a href="mailto:pavan.b.m1598@gmail.com" className="text-[#9FB9C1] hover:text-[#00F5B8] text-[11px] transition-colors">
             pavan.b.m1598@gmail.com
           </a>
         </div>

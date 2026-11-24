@@ -71,7 +71,7 @@ export const CheckoutCard: React.FC<CheckoutCardProps> = ({
   const ringColor = minutes < 5 ? '#AB252C' : minutes < 10 ? '#F59E0B' : '#5EE5BC';
 
   return (
-    <div className="relative w-full max-w-xl mx-auto rounded-xl bg-[#061419]/85 backdrop-blur-xl border border-[#00F5B8]/20 shadow-[0_8px_32px_rgba(0,0,0,0.65)] p-4 sm:p-8 overflow-hidden text-[#F0FDF9]">
+    <div className="relative w-full max-w-xl mx-auto rounded-xl bg-[#061419]/85 backdrop-blur-xl border border-[#00F5B8]/20 shadow-[0_8px_32px_rgba(0,0,0,0.65)] hover:border-[#00F5B8]/35 transition-all duration-300 p-4 sm:p-8 overflow-hidden text-[#F0FDF9] before:absolute before:inset-x-0 before:top-0 before:h-px before:bg-gradient-to-r before:from-transparent before:via-[#00F5B8]/40 before:to-transparent">
       {/* Subtle Institutional Watermark */}
       <img 
         src="/ignitron-2k26-logo.png" 
@@ -89,24 +89,24 @@ export const CheckoutCard: React.FC<CheckoutCardProps> = ({
       </div>
 
       {/* Booking Identifier & Guest info */}
-      <div className="relative z-10 mt-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-[#0B1E26]/90 p-4 rounded-xl border border-[#00F5B8]/15">
+      <div className="relative z-10 mt-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-[#0B1E26]/90 hover:bg-[#0E242E] hover:border-[#00F5B8]/35 transition-all duration-200 p-4 rounded-xl border border-[#00F5B8]/15">
         <div>
-          <div className="text-xs text-[#94A3B8] font-medium font-sans">
+          <div className="text-xs text-[#9FB9C1] font-medium font-sans">
             Booking reference
           </div>
-          <div className="font-mono text-xl font-bold text-[#F7FAFC] tracking-wide mt-0.5">
+          <div className="font-mono text-xl font-bold text-[#F0FDF9] tracking-wide mt-0.5">
             {registration.referenceId}
           </div>
         </div>
 
         <div className="sm:text-right">
-          <div className="text-xs text-[#94A3B8] font-medium font-sans">
+          <div className="text-xs text-[#9FB9C1] font-medium font-sans">
             Guest name
           </div>
-          <div className="font-semibold text-[#F7FAFC] mt-0.5 flex items-center sm:justify-end gap-1.5">
+          <div className="font-semibold text-[#F0FDF9] mt-0.5 flex items-center sm:justify-end gap-1.5">
             <span>{registration.fullName}</span>
             {registration.teamMembersCount && registration.teamMembersCount > 1 && (
-              <span className="text-[10px] font-mono font-bold bg-[#5EE5BC]/15 text-[#5EE5BC] px-1.5 py-0.5 rounded border border-[#5EE5BC]/30">
+              <span className="text-[10px] font-mono font-bold bg-[#00F5B8]/15 text-[#00F5B8] px-1.5 py-0.5 rounded border border-[#00F5B8]/30">
                 Lead
               </span>
             )}
@@ -116,12 +116,12 @@ export const CheckoutCard: React.FC<CheckoutCardProps> = ({
 
       {/* Team / Group Notice Banner */}
       {registration.teamMembersCount && registration.teamMembersCount > 1 && (
-        <div className="mt-3 p-3 rounded-md bg-[#5EE5BC]/10 border border-[#5EE5BC]/30 flex items-center justify-between text-xs">
-          <div className="flex items-center gap-2 text-[#5EE5BC] font-semibold">
+        <div className="mt-3 p-3 rounded-lg bg-[#00F5B8]/10 border border-[#00F5B8]/30 flex items-center justify-between text-xs">
+          <div className="flex items-center gap-2 text-[#00F5B8] font-semibold">
             <Users className="w-4 h-4" />
             <span>Team / Group Accommodation</span>
           </div>
-          <span className="font-mono font-bold text-[#5EE5BC]">
+          <span className="font-mono font-bold text-[#00F5B8]">
             {registration.teamMembersCount} Members Total
           </span>
         </div>
@@ -129,25 +129,25 @@ export const CheckoutCard: React.FC<CheckoutCardProps> = ({
 
       {/* Stay details itemization */}
       <div className="mt-6 space-y-3">
-        <div className="flex items-center justify-between text-sm text-[#94A3B8]">
+        <div className="flex items-center justify-between text-sm text-[#9FB9C1]">
           <span className="flex items-center gap-1.5 font-medium">
-            <Calendar className="w-4 h-4 text-[#94A3B8]" />
+            <Calendar className="w-4 h-4 text-[#00F5B8]" />
             Dates
           </span>
-          <span className="font-semibold text-[#F7FAFC]">
+          <span className="font-semibold text-[#F0FDF9]">
             {formatDate(registration.checkInDate)} → {formatDate(registration.checkOutDate)}
           </span>
         </div>
 
-        <div className="flex items-center justify-between text-sm text-[#94A3B8]">
+        <div className="flex items-center justify-between text-sm text-[#9FB9C1]">
           <span className="font-medium">Stay Duration</span>
-          <span className="font-semibold text-[#F7FAFC] font-mono">
+          <span className="font-semibold text-[#F0FDF9] font-mono">
             {registration.nights} {registration.nights === 1 ? 'night' : 'nights'} × {formatINR(registration.ratePerNight)} {registration.teamMembersCount && registration.teamMembersCount > 1 ? '/ person' : ''}
           </span>
         </div>
 
         {registration.teamMembersCount && registration.teamMembersCount > 1 && (
-          <div className="flex items-center justify-between text-sm text-[#5EE5BC] bg-[#5EE5BC]/5 px-2.5 py-1.5 rounded border border-[#5EE5BC]/20">
+          <div className="flex items-center justify-between text-sm text-[#00F5B8] bg-[#00F5B8]/5 px-2.5 py-1.5 rounded-lg border border-[#00F5B8]/20">
             <span className="font-medium flex items-center gap-1.5">
               <Users className="w-3.5 h-3.5" />
               Team Members Included
@@ -159,24 +159,24 @@ export const CheckoutCard: React.FC<CheckoutCardProps> = ({
         )}
 
         {registration.flatFee > 0 && (
-          <div className="flex items-center justify-between text-sm text-[#94A3B8]">
+          <div className="flex items-center justify-between text-sm text-[#9FB9C1]">
             <span className="font-medium">Amenities Fee</span>
-            <span className="font-semibold text-[#F7FAFC] font-mono">
+            <span className="font-semibold text-[#F0FDF9] font-mono">
               {formatINR(registration.flatFee * (registration.teamMembersCount || 1))}
             </span>
           </div>
         )}
 
-        <div className="pt-4 border-t border-[#2B2E32] flex items-center justify-between">
+        <div className="pt-4 border-t border-[#00F5B8]/15 flex items-center justify-between">
           <div>
-            <span className="font-semibold text-[#F7FAFC] text-base block">Total amount to pay</span>
+            <span className="font-semibold text-[#F0FDF9] text-base block">Total amount to pay</span>
             {registration.teamMembersCount && registration.teamMembersCount > 1 && (
-              <span className="text-[11px] text-[#94A3B8]">
+              <span className="text-[11px] text-[#9FB9C1]">
                 Combined total for all {registration.teamMembersCount} team stay passes
               </span>
             )}
           </div>
-          <span className="text-2xl sm:text-3xl font-bold text-[#5EE5BC] font-heading tracking-tight drop-shadow-[0_0_12px_rgba(94,229,188,0.25)]">
+          <span className="text-2xl sm:text-3xl font-bold text-[#00F5B8] font-heading tracking-tight drop-shadow-[0_0_18px_rgba(0,245,184,0.4)]">
             <CountUp value={registration.amount} isCurrency />
           </span>
         </div>
@@ -269,68 +269,75 @@ export const CheckoutCard: React.FC<CheckoutCardProps> = ({
               </a>
             </motion.div>
           ) : isUnderReview ? (
-            /* STATE 3: UNDER REVIEW */
+            /* STATE 3: UNDER REVIEW (PENDING) */
             <motion.div
               key="under_review"
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
-              className="text-center py-4 bg-[#F59E0B]/10 p-5 rounded-md border border-[#F59E0B]/30"
+              className="text-center py-4 bg-[#F59E0B]/10 p-5 rounded-lg border border-[#F59E0B]/30"
             >
-              <div className="mx-auto w-10 h-10 rounded-full bg-[#F59E0B]/20 flex items-center justify-center text-[#F59E0B] mb-3">
-                <Clock className="w-5 h-5" />
+              <div className="mx-auto w-11 h-11 rounded-full bg-[#F59E0B]/20 flex items-center justify-center text-[#F59E0B] mb-3 border border-[#F59E0B]/30">
+                <Clock className="w-5 h-5 animate-pulse" />
               </div>
-              <h3 className="text-sm font-bold text-[#FCD34D] font-heading">
-                Payment proof under review
+              <div className="inline-block px-2.5 py-0.5 rounded-full bg-[#F59E0B]/15 text-[#FCD34D] text-[10px] font-mono font-bold uppercase tracking-wider mb-2">
+                Status: Verification Pending
+              </div>
+              <h3 className="text-base font-bold text-[#FCD34D] font-heading">
+                Payment verification is in progress
               </h3>
-              <p className="text-xs text-[#FCD34D] mt-1">
-                Your screenshot has been received. Our accommodation desk is verifying the transaction UTR.
+              <p className="text-xs text-[#E2E8F0] mt-2 leading-relaxed max-w-sm mx-auto">
+                Our committee will review your payment details. If your payment is successfully verified, you will receive your accommodation QR code and confirmation email. Please wait for confirmation from the committee.
               </p>
               <button
                 onClick={onRefresh}
-                className="mt-4 inline-flex items-center gap-2 text-xs font-medium text-[#F7FAFC] bg-[#24262A] px-4 py-2.5 rounded-md border border-[#2B2E32] hover:bg-[#2B2E32] hover:border-[#5EE5BC]/40 transition-colors shadow-soft"
+                className="mt-4 inline-flex items-center gap-2 text-xs font-semibold text-[#0C1D18] bg-[#00F5B8] hover:bg-[#48D9AD] px-5 py-2.5 rounded-md transition-all shadow-[0_0_16px_rgba(0,245,184,0.25)]"
               >
-                <RefreshCw className="w-3.5 h-3.5 text-[#5EE5BC]" />
-                <span>Check status</span>
+                <RefreshCw className="w-3.5 h-3.5" />
+                <span>Check verification status</span>
               </button>
             </motion.div>
           ) : isFailed || isExpired ? (
-            /* STATE 4: FAILED OR TIMED OUT */
+            /* STATE 4: FAILED OR REJECTED */
             <motion.div
               key="failed_or_expired"
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               className="py-4"
             >
-              <div className="p-4 rounded-md bg-[#AB252C]/15 border border-[#AB252C]/30 text-center mb-5">
-                <AlertCircle className="w-6 h-6 text-[#F87171] mx-auto mb-2" />
+              <div className="p-4 rounded-lg bg-[#AB252C]/15 border border-[#AB252C]/30 text-center mb-5">
+                <AlertCircle className="w-7 h-7 text-[#F87171] mx-auto mb-2" />
                 <h4 className="font-bold text-sm text-[#F87171] font-heading">
-                  {isExpired ? 'Registration session expired' : 'Payment not completed'}
-                </h4>
-                <p className="text-xs text-[#F87171] mt-1 max-w-sm mx-auto">
                   {registration.screenshotReviewReason
-                    ? `Admin review note: ${registration.screenshotReviewReason}`
+                    ? 'Payment verification was unsuccessful'
+                    : isExpired
+                    ? 'Registration session expired'
+                    : 'Payment not completed'}
+                </h4>
+                <p className="text-xs text-[#FCA5A5] mt-1.5 max-w-sm mx-auto leading-relaxed">
+                  {registration.screenshotReviewReason
+                    ? `Rejection reason: ${registration.screenshotReviewReason}`
                     : 'The payment could not be confirmed within the session or was declined.'}
                 </p>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <button
-                  onClick={onPay}
-                  className="w-full py-3 px-4 rounded-md bg-[#5EE5BC] hover:bg-[#48D9AD] text-[#0C1D18] font-semibold text-xs shadow-soft transition-all"
+                  onClick={onOpenScreenshotUpload}
+                  className="w-full py-3 px-4 rounded-md bg-[#00F5B8] hover:bg-[#48D9AD] text-[#0C1D18] font-bold text-xs flex items-center justify-center gap-2 transition-all shadow-[0_0_16px_rgba(0,245,184,0.3)]"
                 >
-                  Try again
+                  <Upload className="w-4 h-4" />
+                  <span>Re-upload payment proof</span>
                 </button>
                 <button
-                  onClick={onOpenScreenshotUpload}
-                  className="w-full py-3 px-4 rounded-md bg-[#24262A] border border-[#2B2E32] hover:bg-[#2B2E32] hover:border-[#5EE5BC]/40 text-[#F7FAFC] font-medium text-xs flex items-center justify-center gap-2 transition-all shadow-soft"
+                  onClick={onPay}
+                  className="w-full py-3 px-4 rounded-md bg-[#132A2F] border border-[#00F5B8]/25 hover:bg-[#1C3E44] text-[#F0FDF9] font-medium text-xs transition-all"
                 >
-                  <Upload className="w-4 h-4 text-[#5EE5BC]" />
-                  <span>Upload screenshot</span>
+                  Try online payment again
                 </button>
               </div>
 
               <div className="mt-4 text-center">
-                <a href="/" className="text-xs text-[#94A3B8] hover:text-[#5EE5BC] underline">
+                <a href="/" className="text-xs text-[#94A3B8] hover:text-[#00F5B8] underline">
                   Or start a fresh registration
                 </a>
               </div>
@@ -341,15 +348,16 @@ export const CheckoutCard: React.FC<CheckoutCardProps> = ({
               <button
                 onClick={onPay}
                 disabled={isProcessing}
-                className="btn-primary w-full py-3.5 px-6 font-semibold text-base flex items-center justify-center gap-2.5 disabled:opacity-50 disabled:cursor-not-allowed shadow-[0_0_20px_rgba(94,229,188,0.25)] rounded-md"
+                className="btn-primary w-full py-3.5 px-6 font-bold text-base flex items-center justify-center gap-2.5 disabled:opacity-40 disabled:cursor-not-allowed shadow-[0_0_24px_rgba(0,245,184,0.35)] hover:shadow-[0_0_36px_rgba(0,245,184,0.55)] hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.99] rounded-xl transition-all duration-200 group"
               >
-                <CreditCard className="w-5 h-5 text-[#0C1D18]" />
+                <CreditCard className="w-5 h-5 text-[#021713] transition-transform duration-200 group-hover:scale-110" />
                 <span>
                   Pay {formatINR(registration.amount)}
                   {registration.teamMembersCount && registration.teamMembersCount > 1
                     ? ` (${registration.teamMembersCount} Passes)`
                     : ''}
                 </span>
+                <ArrowRight className="w-4 h-4 text-[#021713] transition-transform duration-200 group-hover:translate-x-1" />
               </button>
             </motion.div>
           )}
@@ -357,57 +365,57 @@ export const CheckoutCard: React.FC<CheckoutCardProps> = ({
       </div>
 
       {/* Mandatory Golden Rule Note */}
-      <div className="mt-6 pt-5 border-t border-[#2B2E32] space-y-2">
-        <div className="flex items-start gap-2 text-xs text-[#94A3B8]">
-          <Lock className="w-3.5 h-3.5 text-[#94A3B8] mt-0.5 flex-shrink-0" />
+      <div className="mt-6 pt-5 border-t border-[#00F5B8]/15 space-y-2">
+        <div className="flex items-start gap-2 text-xs text-[#9FB9C1]">
+          <Lock className="w-3.5 h-3.5 text-[#00F5B8] mt-0.5 flex-shrink-0" />
           <span>
-            <strong className="text-[#F7FAFC]">The Golden Rule:</strong> Your accommodation is confirmed only after payment succeeds. Spot is not reserved until payment is captured.
+            <strong className="text-[#F0FDF9]">The Golden Rule:</strong> Your accommodation is confirmed only after payment succeeds. Spot is not reserved until payment is captured.
           </span>
         </div>
       </div>
 
       {/* Accommodation Desk Support Footer */}
-      <div className="mt-6 pt-4 border-t border-[#2B2E32] flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-[#94A3B8]">
+      <div className="mt-6 pt-4 border-t border-[#00F5B8]/15 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-[#9FB9C1]">
         <div className="flex items-center gap-2">
-          <Phone className="w-3.5 h-3.5 text-[#5EE5BC]" />
-          <span>Desk Helpline: <a href="tel:+919980745913" className="text-[#F7FAFC] font-mono hover:text-[#5EE5BC] font-semibold">+91 99807 45913</a></span>
+          <Phone className="w-3.5 h-3.5 text-[#00F5B8]" />
+          <span>Desk Helpline: <a href="tel:+919980745913" className="text-[#F0FDF9] font-mono hover:text-[#00F5B8] font-semibold transition-colors">+91 99807 45913</a></span>
         </div>
         <div className="flex items-center gap-1.5">
-          <Mail className="w-3.5 h-3.5 text-[#5EE5BC]" />
-          <a href="mailto:pavan.b.m1598@gmail.com" className="hover:text-[#5EE5BC] transition-colors truncate">pavan.b.m1598@gmail.com</a>
+          <Mail className="w-3.5 h-3.5 text-[#00F5B8]" />
+          <a href="mailto:pavan.b.m1598@gmail.com" className="hover:text-[#00F5B8] transition-colors truncate">pavan.b.m1598@gmail.com</a>
         </div>
       </div>
 
       {/* TEST MODE PANEL (DEV ONLY) */}
       {simulationEnabled && !isPaid && (
-        <div className="mt-6 pt-4 border-t border-dashed border-[#2B2E32] bg-[#24262A]/50 -mx-6 -mb-6 p-6">
+        <div className="mt-6 pt-4 border-t border-dashed border-[#00F5B8]/20 bg-[#040E12]/80 -mx-6 -mb-6 p-6">
           <div className="flex items-center justify-between mb-2">
-            <span className="text-xs font-medium text-[#F7FAFC]">
+            <span className="text-xs font-medium text-[#F0FDF9]">
               ⚡ Test mode gateway simulator (dev only)
             </span>
-            <span className="text-[10px] font-mono bg-[#1B1D20] text-[#94A3B8] border border-[#2B2E32] px-2 py-0.5 rounded font-medium">
+            <span className="text-[10px] font-mono bg-[#061419] text-[#00F5B8] border border-[#00F5B8]/30 px-2 py-0.5 rounded-md font-medium">
               DEV_SIMULATE_PAYMENTS
             </span>
           </div>
-          <p className="text-xs text-[#94A3B8] mb-3">
+          <p className="text-xs text-[#9FB9C1] mb-3">
             Test server-side payment state transitions without connecting external Razorpay keys:
           </p>
           <div className="grid grid-cols-3 gap-2">
             <button
               onClick={() => onSimulate('success')}
-              className="py-2 px-2 bg-[#5EE5BC] hover:bg-[#48D9AD] text-[#0C1D18] rounded-md text-xs font-semibold shadow-soft transition-colors"
+              className="py-2.5 px-2 bg-gradient-to-r from-[#00F5B8] to-[#00C49F] hover:from-[#38FFC8] hover:to-[#00E5B3] text-[#021713] rounded-lg text-xs font-bold shadow-[0_0_12px_rgba(0,245,184,0.25)] hover:shadow-[0_0_20px_rgba(0,245,184,0.4)] hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98] transition-all duration-200"
             >
               Simulate success
             </button>
             <button
               onClick={() => onSimulate('failure')}
-              className="py-2 px-2 bg-[#AB252C] hover:bg-[#C9323A] text-white rounded-md text-xs font-medium shadow-soft transition-colors"
+              className="py-2.5 px-2 bg-[#AB252C] hover:bg-[#C9323A] text-white rounded-lg text-xs font-semibold shadow-soft hover:shadow-[0_0_16px_rgba(239,68,68,0.3)] hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98] transition-all duration-200"
             >
               Simulate failure
             </button>
             <button
               onClick={() => onSimulate('timeout')}
-              className="py-2 px-2 bg-[#1B1D20] hover:bg-[#24262A] text-[#F7FAFC] rounded-md text-xs font-medium shadow-soft transition-colors border border-[#2B2E32]"
+              className="py-2.5 px-2 bg-[#061419] hover:bg-[#0B1E26] text-[#F0FDF9] rounded-lg text-xs font-medium shadow-soft hover:border-[#00F5B8]/40 border border-[#00F5B8]/20 hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98] transition-all duration-200"
             >
               Simulate timeout
             </button>

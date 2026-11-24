@@ -18,6 +18,7 @@ import {
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import type { Registration, PaymentStatus } from '../../types';
+import { CameraCaptureModal } from '../../components/CameraCaptureModal';
 import { 
   UserPlus, 
   Eye, 
@@ -25,7 +26,8 @@ import {
   Edit3,
   Trash2,
   RefreshCw,
-  UserCheck
+  UserCheck,
+  Camera
 } from 'lucide-react';
 
 export const AdminRegistrationsPage: React.FC = () => {
@@ -44,6 +46,9 @@ export const AdminRegistrationsPage: React.FC = () => {
   // Delete modal state
   const [regToDelete, setRegToDelete] = useState<Registration | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+
+  // Camera capture state
+  const [cameraTargetReg, setCameraTargetReg] = useState<Registration | null>(null);
 
   // Manual creation form state
   const tomorrow = new Date(Date.now() + 86400000).toISOString().split('T')[0];
@@ -493,10 +498,10 @@ export const AdminRegistrationsPage: React.FC = () => {
           <button
             key={tab.value}
             onClick={() => setSelectedStatus(tab.value)}
-            className={`px-3 py-1.5 rounded-md font-medium whitespace-nowrap transition-colors ${
+            className={`px-3 py-1.5 rounded-lg font-medium whitespace-nowrap transition-all duration-200 ${
               selectedStatus === tab.value
-                ? 'bg-[#5EE5BC]/10 text-[#5EE5BC] border border-[#5EE5BC]/30 font-semibold shadow-soft'
-                : 'bg-[#1B1D20] text-[#94A3B8] hover:bg-[#24262A] hover:text-[#F7FAFC] border border-[#2B2E32]'
+                ? 'bg-[#00F5B8]/15 text-[#00F5B8] border border-[#00F5B8]/35 font-bold shadow-[0_0_12px_rgba(0,245,184,0.2)]'
+                : 'bg-[#061419]/80 text-[#9FB9C1] hover:bg-[#081B22] hover:text-[#F0FDF9] hover:border-[#00F5B8]/30 border border-[#00F5B8]/15'
             }`}
           >
             {tab.label}
@@ -518,6 +523,13 @@ export const AdminRegistrationsPage: React.FC = () => {
         }
         actions={(r) => (
           <div className="flex items-center gap-1">
+            <button
+              onClick={() => setCameraTargetReg(r)}
+              className="p-1.5 text-[#94A3B8] hover:text-[#00F5B8] hover:bg-[#132A2F] rounded-md transition-colors"
+              title="Capture payment proof (Camera)"
+            >
+              <Camera className="w-4 h-4" />
+            </button>
             <button
               onClick={() => handleOpenDrawer(r)}
               className="p-1.5 text-[#94A3B8] hover:text-[#5EE5BC] hover:bg-[#24262A] rounded-md transition-colors"
@@ -997,6 +1009,24 @@ export const AdminRegistrationsPage: React.FC = () => {
         isDestructive={true}
         isLoading={isDeleting}
       />
+
+      {/* Camera Capture Modal */}
+      {cameraTargetReg && (
+        <CameraCaptureModal
+          isOpen={Boolean(cameraTargetReg)}
+          registrationId={cameraTargetReg.id}
+          referenceId={cameraTargetReg.reference_id}
+          studentName={cameraTargetReg.full_name}
+          scanToken={cameraTargetReg.scan_token}
+          userRole={isAdmin ? 'admin' : 'staff'}
+          onClose={() => setCameraTargetReg(null)}
+          onUploadComplete={() => {
+            toastSuccess(`Payment proof captured for ${cameraTargetReg.full_name}`);
+            setCameraTargetReg(null);
+            loadData();
+          }}
+        />
+      )}
     </div>
   );
 };
