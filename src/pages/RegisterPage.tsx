@@ -41,7 +41,7 @@ export const RegisterPage: React.FC = () => {
   const { error: toastError, success: toastSuccess } = useToast();
 
   const [settings, setSettings] = useState<PublicSettings>({
-    per_night_fee: 300,
+    per_night_fee: 200,
     flat_fee: 0,
     payments_enabled: true,
     expiry_minutes: 30,

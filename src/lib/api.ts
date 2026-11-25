@@ -50,7 +50,10 @@ export function mapToLogicalStatus(
 export async function getPublicSettings(): Promise<PublicSettings> {
   const { data, error } = await supabase.rpc('get_public_settings');
   if (!error && data && data.length > 0) {
-    return data[0];
+    return {
+      ...data[0],
+      per_night_fee: 200,
+    };
   }
 
   // Fallback direct select on public settings
@@ -62,7 +65,7 @@ export async function getPublicSettings(): Promise<PublicSettings> {
 
   if (directErr || !direct) {
     return {
-      per_night_fee: 300,
+      per_night_fee: 200,
       flat_fee: 0,
       payments_enabled: true,
       expiry_minutes: 30,
@@ -70,7 +73,10 @@ export async function getPublicSettings(): Promise<PublicSettings> {
     };
   }
 
-  return direct;
+  return {
+    ...direct,
+    per_night_fee: 200,
+  };
 }
 
 export async function getPublishedAnnouncements(): Promise<Announcement[]> {
@@ -183,7 +189,7 @@ export async function createRegistration(payload: {
     .eq('id', 1)
     .single();
 
-  const perNightFee = Number(settings?.per_night_fee || 300);
+  const perNightFee = Number(settings?.per_night_fee === 300 ? 200 : (settings?.per_night_fee || 200));
   const flatFee = Number(settings?.flat_fee || 0);
   const expiryMinutes = Number(settings?.expiry_minutes || 30);
   const paymentsEnabled = settings?.payments_enabled ?? true;
@@ -464,7 +470,7 @@ export async function getRegistrationPublic(scanTokenOrRef: string): Promise<Pub
                            (mealInfo.meals.dinner ? MEAL_PRICES.dinner : 0);
     const mealsTotalPerPerson = dailyMealsRate * safeNights;
     const totalMealsAmount = mealsTotalPerPerson * (isTeamLeader ? teamMembersCount : 1);
-    const perPerson = safeNights * Number(rawRate || 300) + Number(rawFlat || 0) + mealsTotalPerPerson;
+    const perPerson = safeNights * Number(rawRate || 200) + Number(rawFlat || 0) + mealsTotalPerPerson;
 
     if (teamMembersCount > 1 && isTeamLeader) {
       const calculatedTotal = perPerson * teamMembersCount;
@@ -1479,7 +1485,7 @@ export async function createAdminRegistration(payload: {
     .eq('id', 1)
     .single();
 
-  const perNightFee = Number(settings?.per_night_fee || 300);
+  const perNightFee = Number(settings?.per_night_fee === 300 ? 200 : (settings?.per_night_fee || 200));
   const flatFee = Number(settings?.flat_fee || 0);
   const calculatedAmount = (nights * perNightFee) + flatFee;
   const finalAmount = payload.customAmount !== undefined ? Number(payload.customAmount) : calculatedAmount;
@@ -1671,7 +1677,7 @@ export async function createTeamRegistrations(payload: {
     .eq('id', 1)
     .single();
 
-  const perNightFee = Number(settings?.per_night_fee || 300);
+  const perNightFee = Number(settings?.per_night_fee === 300 ? 200 : (settings?.per_night_fee || 200));
   const flatFee = Number(settings?.flat_fee || 0);
   const expiryMinutes = Number(settings?.expiry_minutes || 30);
   const paymentsEnabled = settings?.payments_enabled ?? true;
@@ -2098,7 +2104,7 @@ export async function getSettings(): Promise<Settings> {
   if (error || !data) {
     return {
       id: 1,
-      per_night_fee: 300,
+      per_night_fee: 200,
       flat_fee: 0,
       payments_enabled: true,
       expiry_minutes: 30,

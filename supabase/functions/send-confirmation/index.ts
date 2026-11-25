@@ -115,7 +115,7 @@ serve(async (req: Request) => {
       checkInDate: reg.check_in_date,
       checkOutDate: reg.check_out_date,
       nights: Number(reg.nights || 1),
-      ratePerNight: Number(reg.rate_per_night || 300),
+      ratePerNight: Number(reg.rate_per_night || 200),
       flatFee: Number(reg.flat_fee || 0),
       amountPaid: Number(reg.amount),
       transactionId: reg.transaction_id || 'TXN_VERIFIED',
