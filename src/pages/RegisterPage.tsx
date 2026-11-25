@@ -852,99 +852,75 @@ export const RegisterPage: React.FC = () => {
                 )}
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                {/* Breakfast Checkbox Card */}
-                <div
-                  onClick={() => handleToggleMeal('breakfast')}
-                  className={`relative flex items-start gap-3 p-3.5 rounded-xl border cursor-pointer select-none transition-all duration-200 hover:-translate-y-0.5 ${
+              <div className="flex flex-col gap-2.5">
+                {/* Breakfast Checkbox Row */}
+                <label
+                  className={`flex items-center justify-between gap-3 px-4 py-3 rounded-xl border cursor-pointer select-none transition-all duration-200 ${
                     meals.breakfast
-                      ? 'bg-[#00F5B8]/10 border-[#00F5B8] shadow-[0_0_18px_rgba(0,245,184,0.18)]'
+                      ? 'bg-[#00F5B8]/10 border-[#00F5B8] shadow-[0_0_16px_rgba(0,245,184,0.16)]'
                       : 'bg-[#051117]/85 border-[#00F5B8]/20 hover:border-[#00F5B8]/40 hover:bg-[#071720]'
                   }`}
                 >
-                  <input
-                    type="checkbox"
-                    checked={meals.breakfast}
-                    onChange={() => handleToggleMeal('breakfast')}
-                    className="w-4 h-4 mt-0.5 rounded border-[#00F5B8]/40 text-[#00F5B8] focus:ring-[#00F5B8] accent-[#00F5B8] cursor-pointer"
-                  />
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center justify-between gap-1">
-                      <span className="text-xs font-bold text-[#F0FDF9] flex items-center gap-1.5">
-                        <Coffee className="w-3.5 h-3.5 text-[#00F5B8]" />
-                        Breakfast
-                      </span>
-                      <span className="text-xs font-mono font-bold text-[#00F5B8] bg-[#00F5B8]/15 px-1.5 py-0.5 rounded border border-[#00F5B8]/30">
-                        ₹50 / day
-                      </span>
-                    </div>
-                    <p className="text-[11px] text-[#9FB9C1] mt-1 leading-snug">
-                      7:30 AM – 9:30 AM · Idli, Dosa, Poha, Tea &amp; Coffee
-                    </p>
+                  <div className="flex items-center gap-3">
+                    <input
+                      type="checkbox"
+                      checked={meals.breakfast}
+                      onChange={() => handleToggleMeal('breakfast')}
+                      className="w-4 h-4 rounded border-[#00F5B8]/40 text-[#00F5B8] focus:ring-[#00F5B8] accent-[#00F5B8] cursor-pointer"
+                    />
+                    <Coffee className="w-4 h-4 text-[#00F5B8]" />
+                    <span className="text-sm font-semibold text-[#F0FDF9]">Breakfast</span>
                   </div>
-                </div>
+                  <span className="text-xs font-mono font-bold text-[#00F5B8] bg-[#00F5B8]/15 px-2 py-0.5 rounded border border-[#00F5B8]/30">
+                    ₹50 / day
+                  </span>
+                </label>
 
-                {/* Lunch Checkbox Card */}
-                <div
-                  onClick={() => handleToggleMeal('lunch')}
-                  className={`relative flex items-start gap-3 p-3.5 rounded-xl border cursor-pointer select-none transition-all duration-200 hover:-translate-y-0.5 ${
+                {/* Lunch Checkbox Row */}
+                <label
+                  className={`flex items-center justify-between gap-3 px-4 py-3 rounded-xl border cursor-pointer select-none transition-all duration-200 ${
                     meals.lunch
-                      ? 'bg-[#00F5B8]/10 border-[#00F5B8] shadow-[0_0_18px_rgba(0,245,184,0.18)]'
+                      ? 'bg-[#00F5B8]/10 border-[#00F5B8] shadow-[0_0_16px_rgba(0,245,184,0.16)]'
                       : 'bg-[#051117]/85 border-[#00F5B8]/20 hover:border-[#00F5B8]/40 hover:bg-[#071720]'
                   }`}
                 >
-                  <input
-                    type="checkbox"
-                    checked={meals.lunch}
-                    onChange={() => handleToggleMeal('lunch')}
-                    className="w-4 h-4 mt-0.5 rounded border-[#00F5B8]/40 text-[#00F5B8] focus:ring-[#00F5B8] accent-[#00F5B8] cursor-pointer"
-                  />
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center justify-between gap-1">
-                      <span className="text-xs font-bold text-[#F0FDF9] flex items-center gap-1.5">
-                        <Sun className="w-3.5 h-3.5 text-[#00F5B8]" />
-                        Lunch
-                      </span>
-                      <span className="text-xs font-mono font-bold text-[#00F5B8] bg-[#00F5B8]/15 px-1.5 py-0.5 rounded border border-[#00F5B8]/30">
-                        ₹60 / day
-                      </span>
-                    </div>
-                    <p className="text-[11px] text-[#9FB9C1] mt-1 leading-snug">
-                      12:30 PM – 2:30 PM · Full meal (Rice, Roti, Dal, Veg Curry)
-                    </p>
+                  <div className="flex items-center gap-3">
+                    <input
+                      type="checkbox"
+                      checked={meals.lunch}
+                      onChange={() => handleToggleMeal('lunch')}
+                      className="w-4 h-4 rounded border-[#00F5B8]/40 text-[#00F5B8] focus:ring-[#00F5B8] accent-[#00F5B8] cursor-pointer"
+                    />
+                    <Sun className="w-4 h-4 text-[#00F5B8]" />
+                    <span className="text-sm font-semibold text-[#F0FDF9]">Lunch</span>
                   </div>
-                </div>
+                  <span className="text-xs font-mono font-bold text-[#00F5B8] bg-[#00F5B8]/15 px-2 py-0.5 rounded border border-[#00F5B8]/30">
+                    ₹60 / day
+                  </span>
+                </label>
 
-                {/* Dinner Checkbox Card */}
-                <div
-                  onClick={() => handleToggleMeal('dinner')}
-                  className={`relative flex items-start gap-3 p-3.5 rounded-xl border cursor-pointer select-none transition-all duration-200 hover:-translate-y-0.5 ${
+                {/* Dinner Checkbox Row */}
+                <label
+                  className={`flex items-center justify-between gap-3 px-4 py-3 rounded-xl border cursor-pointer select-none transition-all duration-200 ${
                     meals.dinner
-                      ? 'bg-[#00F5B8]/10 border-[#00F5B8] shadow-[0_0_18px_rgba(0,245,184,0.18)]'
+                      ? 'bg-[#00F5B8]/10 border-[#00F5B8] shadow-[0_0_16px_rgba(0,245,184,0.16)]'
                       : 'bg-[#051117]/85 border-[#00F5B8]/20 hover:border-[#00F5B8]/40 hover:bg-[#071720]'
                   }`}
                 >
-                  <input
-                    type="checkbox"
-                    checked={meals.dinner}
-                    onChange={() => handleToggleMeal('dinner')}
-                    className="w-4 h-4 mt-0.5 rounded border-[#00F5B8]/40 text-[#00F5B8] focus:ring-[#00F5B8] accent-[#00F5B8] cursor-pointer"
-                  />
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center justify-between gap-1">
-                      <span className="text-xs font-bold text-[#F0FDF9] flex items-center gap-1.5">
-                        <Moon className="w-3.5 h-3.5 text-[#00F5B8]" />
-                        Dinner
-                      </span>
-                      <span className="text-xs font-mono font-bold text-[#00F5B8] bg-[#00F5B8]/15 px-1.5 py-0.5 rounded border border-[#00F5B8]/30">
-                        ₹60 / day
-                      </span>
-                    </div>
-                    <p className="text-[11px] text-[#9FB9C1] mt-1 leading-snug">
-                      7:30 PM – 9:30 PM · Hot dinner (Rice, Chapati, Sabzi, Curd)
-                    </p>
+                  <div className="flex items-center gap-3">
+                    <input
+                      type="checkbox"
+                      checked={meals.dinner}
+                      onChange={() => handleToggleMeal('dinner')}
+                      className="w-4 h-4 rounded border-[#00F5B8]/40 text-[#00F5B8] focus:ring-[#00F5B8] accent-[#00F5B8] cursor-pointer"
+                    />
+                    <Moon className="w-4 h-4 text-[#00F5B8]" />
+                    <span className="text-sm font-semibold text-[#F0FDF9]">Dinner</span>
                   </div>
-                </div>
+                  <span className="text-xs font-mono font-bold text-[#00F5B8] bg-[#00F5B8]/15 px-2 py-0.5 rounded border border-[#00F5B8]/30">
+                    ₹60 / day
+                  </span>
+                </label>
               </div>
             </div>
 
