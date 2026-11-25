@@ -5,6 +5,10 @@ import { compressImage, CompressedImageResult, formatBytes } from '../lib/imageC
 interface ScreenshotUploadProps {
   scanToken: string;
   referenceId: string;
+  title?: string;
+  description?: string;
+  submitButtonText?: string;
+  defaultNote?: string;
   onUploadSuccess: () => void;
   onClose: () => void;
   onSubmit: (base64Image: string, note: string, metadata?: CompressedImageResult['metadata']) => Promise<void>;
@@ -12,13 +16,17 @@ interface ScreenshotUploadProps {
 
 export const ScreenshotUpload: React.FC<ScreenshotUploadProps> = ({
   referenceId,
+  title = 'Submit payment proof',
+  description = 'Upload your UPI or bank debit screenshot. Our system automatically optimizes the image for fast verification by the hostel committee.',
+  submitButtonText = 'Submit for review',
+  defaultNote = '',
   onClose,
   onSubmit,
 }) => {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [compressedResult, setCompressedResult] = useState<CompressedImageResult | null>(null);
   const [isCompressing, setIsCompressing] = useState(false);
-  const [userNote, setUserNote] = useState('');
+  const [userNote, setUserNote] = useState(defaultNote);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -107,10 +115,10 @@ export const ScreenshotUpload: React.FC<ScreenshotUploadProps> = ({
             Reference: {referenceId}
           </div>
           <h3 className="text-xl font-bold font-heading tracking-tight mt-1.5 text-[#F0FDF9]">
-            Submit payment proof
+            {title}
           </h3>
           <p className="text-xs text-[#94A3B8] mt-1 leading-relaxed">
-            Upload your UPI or bank debit screenshot. Our system automatically optimizes the image for fast verification by the hostel committee.
+            {description}
           </p>
         </div>
 
@@ -272,7 +280,7 @@ export const ScreenshotUpload: React.FC<ScreenshotUploadProps> = ({
               className="flex-1 py-2.5 px-4 text-xs font-bold bg-[#00F5B8] hover:bg-[#48D9AD] text-[#0C1D18] disabled:opacity-50 flex items-center justify-center gap-2 rounded-lg shadow-[0_0_20px_rgba(0,245,184,0.3)] transition-all"
             >
               <Upload className="w-3.5 h-3.5" />
-              <span>{isSubmitting ? 'Uploading to Supabase...' : 'Submit for review'}</span>
+              <span>{isSubmitting ? 'Uploading to Supabase...' : submitButtonText}</span>
             </button>
           </div>
         </form>

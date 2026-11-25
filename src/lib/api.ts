@@ -911,11 +911,13 @@ export async function uploadScreenshot(
   const clean = scanToken.trim();
   const { data: reg, error: fetchErr } = await supabase
     .from('registrations')
-    .select('id, reference_id')
+    .select('id, reference_id, payment_status')
     .or(`scan_token.eq.${clean},reference_id.eq.${clean}`)
     .single();
 
   if (fetchErr || !reg) throw new Error('Registration not found');
+
+  const isAlreadyPaid = reg.payment_status === 'paid' || reg.payment_status === 'paid_at_desk';
 
   const match = base64Image.match(/^data:(image\/[a-zA-Z+]+);base64,(.+)$/);
   const mimeType = match ? match[1] : (options?.imageFormat || 'image/webp');
@@ -969,7 +971,7 @@ export async function uploadScreenshot(
       registration_id: reg.id,
       storage_bucket: bucketUsed,
       storage_path: filePath,
-      image_type: 'payment_proof',
+      image_type: isAlreadyPaid ? 'profile_image' : 'payment_proof',
       upload_source: source,
       original_file_size: options?.originalFileSize || byteArray.length,
       compressed_file_size: options?.compressedFileSize || byteArray.length,
@@ -984,24 +986,30 @@ export async function uploadScreenshot(
   }
 
   // Update registration
+  const updatePayload: Record<string, any> = {
+    screenshot_path: filePath,
+    admin_note: userNote ? `[${source.toUpperCase()}] ${userNote}` : null,
+  };
+
+  if (!isAlreadyPaid) {
+    updatePayload.payment_status = 'under_review';
+    updatePayload.screenshot_review_reason = null;
+  }
+
   await supabase
     .from('registrations')
-    .update({
-      payment_status: 'under_review',
-      screenshot_path: filePath,
-      admin_note: userNote ? `[${source.toUpperCase()}] ${userNote}` : null,
-      screenshot_review_reason: null,
-    })
+    .update(updatePayload)
     .eq('id', reg.id);
 
   return {
     success: true,
-    status: 'under_review',
-    logicalStatus: 'PENDING',
+    status: isAlreadyPaid ? reg.payment_status : 'under_review',
+    logicalStatus: isAlreadyPaid ? 'CONFIRMED' : 'PENDING',
     storagePath: filePath,
     storageBucket: bucketUsed,
-    message:
-      'Payment verification is in progress. Our committee will review your payment details. If your payment is successfully verified, you will receive your accommodation QR code and confirmation email. Please wait for confirmation from the committee.',
+    message: isAlreadyPaid
+      ? 'Official payment receipt uploaded and attached to your confirmed booking!'
+      : 'Payment verification is in progress. Our committee will review your payment details. If your payment is successfully verified, you will receive your accommodation QR code and confirmation email. Please wait for confirmation from the committee.',
   };
 }
 
