@@ -135,7 +135,9 @@ serve(async (req: Request) => {
       return errorResponse('Registration not found', 404);
     }
 
-    const isAlreadyPaid = reg.payment_status === 'paid' || reg.payment_status === 'paid_at_desk';
+    if (reg.payment_status === 'paid' || reg.payment_status === 'paid_at_desk') {
+      return errorResponse('Registration is already confirmed and paid. Further screenshot upload is not permitted.');
+    }
 
     // Determine target folder based on uploadSource
     let folderPrefix = 'payment-proofs/student-uploads';
@@ -198,7 +200,7 @@ serve(async (req: Request) => {
           registration_id: reg.id,
           storage_bucket: targetBucket,
           storage_path: storagePath,
-          image_type: isAlreadyPaid ? 'profile_image' : 'payment_proof',
+          image_type: 'payment_proof',
           upload_source: uploadSource,
           original_file_size: originalFileSize || fileBuffer.length,
           compressed_file_size: compressedFileSize || fileBuffer.length,
@@ -218,24 +220,17 @@ serve(async (req: Request) => {
       console.warn('Note: registration_images table insert warning:', dbErr);
     }
 
-    // Update registration
-    const updatePayload: Record<string, any> = {
-      screenshot_path: storagePath,
-      admin_note: userNote
-        ? `[${uploadSource.toUpperCase()}] ${userNote}`
-        : isAlreadyPaid
-        ? `[${uploadSource.toUpperCase()}] Confirmed payment receipt uploaded`
-        : `[${uploadSource.toUpperCase()}] Payment proof uploaded`,
-    };
-
-    if (!isAlreadyPaid) {
-      updatePayload.payment_status = 'under_review';
-      updatePayload.screenshot_review_reason = null; // Clear any prior rejection reason
-    }
-
+    // Update registration status to 'under_review' (Logical PENDING)
     const { error: updateError } = await supabase
       .from('registrations')
-      .update(updatePayload)
+      .update({
+        payment_status: 'under_review',
+        screenshot_path: storagePath,
+        admin_note: userNote
+          ? `[${uploadSource.toUpperCase()}] ${userNote}`
+          : `[${uploadSource.toUpperCase()}] Payment proof uploaded`,
+        screenshot_review_reason: null, // Clear any prior rejection reason
+      })
       .eq('id', reg.id);
 
     if (updateError) {
@@ -245,15 +240,14 @@ serve(async (req: Request) => {
 
     return jsonResponse({
       success: true,
-      status: isAlreadyPaid ? reg.payment_status : 'under_review',
-      logicalStatus: isAlreadyPaid ? 'CONFIRMED' : 'PENDING',
+      status: 'under_review',
+      logicalStatus: 'PENDING',
       referenceId: reg.reference_id,
       storageBucket: targetBucket,
       storagePath,
       imageId: imageRecordId,
-      message: isAlreadyPaid
-        ? 'Official payment receipt uploaded and successfully attached to your confirmed booking!'
-        : 'Payment verification is in progress. Our committee will review your payment details. If your payment is successfully verified, you will receive your accommodation QR code and confirmation email. Please wait for confirmation from the committee.',
+      message:
+        'Payment verification is in progress. Our committee will review your payment details. If your payment is successfully verified, you will receive your accommodation QR code and confirmation email. Please wait for confirmation from the committee.',
     });
   } catch (err: any) {
     console.error('upload-screenshot error:', err);

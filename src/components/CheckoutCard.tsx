@@ -4,6 +4,8 @@ import { PaymentStatusBadge } from './PaymentStatusBadge';
 import { CountUp } from './CountUp';
 import { formatINR, formatDate } from '../lib/formatters';
 import type { PublicRegistration } from '../types';
+import { MEAL_PRICES } from '../types';
+import { QRCodeSVG } from 'qrcode.react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
   CreditCard, 
@@ -14,15 +16,17 @@ import {
   Upload, 
   Calendar,
   Lock,
-  ArrowRight,
+  ArrowRight, 
   Phone,
   Mail,
   Users,
-  Copy,
-  Check,
   ExternalLink,
-  QrCode,
-  Info
+  Coffee,
+  Sun,
+  Moon,
+  Sparkles,
+  ShieldCheck,
+  FileText
 } from 'lucide-react';
 
 interface CheckoutCardProps {
@@ -45,21 +49,7 @@ export const CheckoutCard: React.FC<CheckoutCardProps> = ({
   simulationEnabled = true,
 }) => {
   const [secondsRemaining, setSecondsRemaining] = useState<number>(0);
-  const [copiedAmount, setCopiedAmount] = useState(false);
-  const [copiedRef, setCopiedRef] = useState(false);
   const totalDuration = 30 * 60; // 30 minutes in seconds
-
-  const copyAmount = (val: string) => {
-    navigator.clipboard.writeText(val);
-    setCopiedAmount(true);
-    setTimeout(() => setCopiedAmount(false), 2000);
-  };
-
-  const copyRef = (val: string) => {
-    navigator.clipboard.writeText(val);
-    setCopiedRef(true);
-    setTimeout(() => setCopiedRef(false), 2000);
-  };
 
   useEffect(() => {
     const calcRemaining = () => {
@@ -81,6 +71,14 @@ export const CheckoutCard: React.FC<CheckoutCardProps> = ({
   const isFailed = registration.paymentStatus === 'failed';
   const isUnderReview = registration.paymentStatus === 'under_review';
   const isPaid = registration.paymentStatus === 'paid' || registration.paymentStatus === 'paid_at_desk';
+
+  // Calculations for meal breakdown
+  const count = Math.max(1, registration.teamMembersCount || 1);
+  const safeNights = Math.max(1, registration.nights || 1);
+  const breakfastTotal = registration.meals?.breakfast ? MEAL_PRICES.breakfast * safeNights * count : 0;
+  const lunchTotal = registration.meals?.lunch ? MEAL_PRICES.lunch * safeNights * count : 0;
+  const dinnerTotal = registration.meals?.dinner ? MEAL_PRICES.dinner * safeNights * count : 0;
+  const calculatedMealsTotal = breakfastTotal + lunchTotal + dinnerTotal;
 
   // SVG Circular progress
   const strokeDashoffset = totalDuration > 0
@@ -186,6 +184,56 @@ export const CheckoutCard: React.FC<CheckoutCardProps> = ({
           </div>
         )}
 
+        {/* Selected Meals Itemization */}
+        {registration.meals?.breakfast && (
+          <div className="flex items-center justify-between text-sm text-[#9FB9C1]">
+            <span className="font-medium flex items-center gap-1.5">
+              <Coffee className="w-3.5 h-3.5 text-[#00F5B8]" />
+              Breakfast ({formatINR(MEAL_PRICES.breakfast)}/day × {safeNights}n{count > 1 ? ` × ${count}` : ''})
+            </span>
+            <span className="font-semibold text-[#00F5B8] font-mono">
+              +{formatINR(breakfastTotal)}
+            </span>
+          </div>
+        )}
+
+        {registration.meals?.lunch && (
+          <div className="flex items-center justify-between text-sm text-[#9FB9C1]">
+            <span className="font-medium flex items-center gap-1.5">
+              <Sun className="w-3.5 h-3.5 text-[#00F5B8]" />
+              Lunch ({formatINR(MEAL_PRICES.lunch)}/day × {safeNights}n{count > 1 ? ` × ${count}` : ''})
+            </span>
+            <span className="font-semibold text-[#00F5B8] font-mono">
+              +{formatINR(lunchTotal)}
+            </span>
+          </div>
+        )}
+
+        {registration.meals?.dinner && (
+          <div className="flex items-center justify-between text-sm text-[#9FB9C1]">
+            <span className="font-medium flex items-center gap-1.5">
+              <Moon className="w-3.5 h-3.5 text-[#00F5B8]" />
+              Dinner ({formatINR(MEAL_PRICES.dinner)}/day × {safeNights}n{count > 1 ? ` × ${count}` : ''})
+            </span>
+            <span className="font-semibold text-[#00F5B8] font-mono">
+              +{formatINR(dinnerTotal)}
+            </span>
+          </div>
+        )}
+
+        {/* Fallback if meals object not present but mealsTotal > 0 */}
+        {!registration.meals?.breakfast && !registration.meals?.lunch && !registration.meals?.dinner && registration.mealsTotal && registration.mealsTotal > 0 && (
+          <div className="flex items-center justify-between text-sm text-[#9FB9C1]">
+            <span className="font-medium flex items-center gap-1.5">
+              <Coffee className="w-3.5 h-3.5 text-[#00F5B8]" />
+              Selected Hostel Mess Meals
+            </span>
+            <span className="font-semibold text-[#00F5B8] font-mono">
+              +{formatINR(registration.mealsTotal)}
+            </span>
+          </div>
+        )}
+
         <div className="pt-4 border-t border-[#00F5B8]/15 flex items-center justify-between">
           <div>
             <span className="font-semibold text-[#F0FDF9] text-base block">Total amount to pay</span>
@@ -261,28 +309,30 @@ export const CheckoutCard: React.FC<CheckoutCardProps> = ({
               </p>
             </motion.div>
           ) : isPaid ? (
-            /* STATE 2: SUCCESS */
+            /* STATE 2: SUCCESS / CONFIRMED */
             <motion.div
               key="paid"
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               className="text-center py-4 space-y-4"
             >
-              <div className="mx-auto w-12 h-12 rounded-full bg-[#5EE5BC]/15 border border-[#5EE5BC]/30 flex items-center justify-center text-[#5EE5BC] shadow-[0_0_16px_rgba(94,229,188,0.2)]">
+              <div className="mx-auto w-12 h-12 rounded-full bg-[#00F5B8]/15 border border-[#00F5B8]/30 flex items-center justify-center text-[#00F5B8] shadow-[0_0_20px_rgba(0,245,184,0.3)]">
                 <CheckCircle2 className="w-6 h-6" />
               </div>
               <div>
-                <h3 className="text-lg font-bold text-[#F7FAFC] font-heading">
+                <h3 className="text-lg font-bold text-[#F0FDF9] font-heading">
                   Payment successfully confirmed!
                 </h3>
-                <p className="text-xs text-[#94A3B8] mt-1 max-w-sm mx-auto">
+                <p className="text-xs text-[#9FB9C1] mt-1 max-w-sm mx-auto">
                   Your accommodation booking is confirmed. Your check-in pass &amp; QR are ready.
                 </p>
               </div>
-              <div className="pt-2 flex flex-col gap-2.5">
+
+              {/* View Pass & Upload Receipt Options */}
+              <div className="flex flex-col sm:flex-row gap-2.5 pt-2">
                 <a
                   href={`/confirmation/${registration.scanToken}`}
-                  className="inline-flex items-center justify-center gap-2 w-full py-3.5 px-6 rounded-md bg-[#5EE5BC] hover:bg-[#48D9AD] text-[#0C1D18] font-semibold text-sm shadow-[0_0_20px_rgba(94,229,188,0.3)] transition-all"
+                  className="btn-primary flex-1 py-3 px-4 rounded-xl text-center font-bold text-xs flex items-center justify-center gap-2 shadow-[0_0_20px_rgba(0,245,184,0.3)] transition-all"
                 >
                   <span>View check-in pass &amp; QR code</span>
                   <ArrowRight className="w-4 h-4" />
@@ -290,10 +340,10 @@ export const CheckoutCard: React.FC<CheckoutCardProps> = ({
                 <button
                   type="button"
                   onClick={onOpenScreenshotUpload}
-                  className="inline-flex items-center justify-center gap-2 w-full py-2.5 px-4 rounded-md bg-[#132A2F] hover:bg-[#1C3E44] border border-[#00F5B8]/30 text-[#00F5B8] font-medium text-xs transition-all"
+                  className="btn-secondary py-3 px-4 rounded-xl text-xs font-semibold flex items-center justify-center gap-2 border border-[#00F5B8]/30 text-[#00F5B8] hover:bg-[#00F5B8]/10 hover:shadow-[0_0_14px_rgba(0,245,184,0.2)] transition-all"
                 >
                   <Upload className="w-3.5 h-3.5" />
-                  <span>Upload / Attach Payment Receipt</span>
+                  <span>Upload Payment Receipt</span>
                 </button>
               </div>
             </motion.div>
@@ -317,13 +367,22 @@ export const CheckoutCard: React.FC<CheckoutCardProps> = ({
               <p className="text-xs text-[#E2E8F0] mt-2 leading-relaxed max-w-sm mx-auto">
                 Our committee will review your payment details. If your payment is successfully verified, you will receive your accommodation QR code and confirmation email. Please wait for confirmation from the committee.
               </p>
-              <button
-                onClick={onRefresh}
-                className="mt-4 inline-flex items-center gap-2 text-xs font-semibold text-[#0C1D18] bg-[#00F5B8] hover:bg-[#48D9AD] px-5 py-2.5 rounded-md transition-all shadow-[0_0_16px_rgba(0,245,184,0.25)]"
-              >
-                <RefreshCw className="w-3.5 h-3.5" />
-                <span>Check verification status</span>
-              </button>
+              <div className="flex flex-col sm:flex-row gap-2.5 justify-center mt-4">
+                <button
+                  onClick={onRefresh}
+                  className="inline-flex items-center justify-center gap-2 text-xs font-semibold text-[#0C1D18] bg-[#00F5B8] hover:bg-[#48D9AD] px-5 py-2.5 rounded-md transition-all shadow-[0_0_16px_rgba(0,245,184,0.25)]"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  <span>Check verification status</span>
+                </button>
+                <button
+                  onClick={onOpenScreenshotUpload}
+                  className="btn-secondary inline-flex items-center justify-center gap-2 text-xs font-medium px-4 py-2.5 rounded-md border border-[#00F5B8]/30 text-[#00F5B8] hover:bg-[#00F5B8]/10 transition-all"
+                >
+                  <Upload className="w-3.5 h-3.5" />
+                  <span>Re-upload receipt</span>
+                </button>
+              </div>
             </motion.div>
           ) : isFailed || isExpired ? (
             /* STATE 4: FAILED OR REJECTED */
@@ -372,124 +431,78 @@ export const CheckoutCard: React.FC<CheckoutCardProps> = ({
               </div>
             </motion.div>
           ) : (
-            /* STATE 5: PENDING (READY TO PAY) - Kotak Official QR & Payment Hub */
+            /* STATE 5: PENDING (READY TO PAY) - Official Kotak Portal QR & Proof Upload */
             <motion.div key="ready_to_pay" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-4">
-              {/* Official Hostel Payment QR Card */}
-              <div className="rounded-xl bg-[#071922]/90 border border-[#00F5B8]/30 p-4 sm:p-5 shadow-[0_4px_24px_rgba(0,0,0,0.4)]">
-                <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#00F5B8]/15">
-                  <div className="flex items-center gap-2">
-                    <div className="w-7 h-7 rounded-lg bg-[#00F5B8]/15 border border-[#00F5B8]/30 flex items-center justify-center text-[#00F5B8]">
-                      <QrCode className="w-4 h-4" />
-                    </div>
-                    <div>
-                      <h4 className="text-xs font-bold text-[#F0FDF9] uppercase tracking-wide">
-                        Hostel Payment QR Code
-                      </h4>
-                      <p className="text-[10px] text-[#9FB9C1]">
-                        Kotak Mahindra Bank Gateway · GMIT Davangere
-                      </p>
-                    </div>
-                  </div>
-                  <span className="text-[10px] font-mono font-bold bg-[#00F5B8]/15 text-[#00F5B8] px-2 py-0.5 rounded border border-[#00F5B8]/30">
-                    ₹300/day inc. Food
-                  </span>
+              {/* Mandatory Prompt Directive */}
+              <div className="p-4 rounded-xl bg-[#00F5B8]/10 border border-[#00F5B8]/30 shadow-[0_0_20px_rgba(0,245,184,0.12)] flex items-start gap-3">
+                <div className="w-8 h-8 rounded-lg bg-[#00F5B8]/20 border border-[#00F5B8]/40 flex items-center justify-center text-[#00F5B8] flex-shrink-0 mt-0.5">
+                  <CreditCard className="w-4 h-4" />
                 </div>
+                <div>
+                  <h4 className="text-sm font-bold text-[#F0FDF9] font-heading tracking-tight">
+                    Pay the calculated amount in the portal and upload the proofs
+                  </h4>
+                  <p className="text-xs text-[#9FB9C1] mt-1 leading-relaxed">
+                    Scan the official GMIT Hostel QR code below using any UPI / banking app or open the Kotak portal. Once payment is completed, click <strong>Upload Payment Receipt / Proof</strong>.
+                  </p>
+                </div>
+              </div>
 
-                {/* QR Image Display */}
-                <div className="py-4 flex flex-col items-center justify-center">
-                  <div className="p-3 bg-white rounded-xl shadow-[0_0_24px_rgba(0,245,184,0.25)] border border-[#00F5B8]/40 hover:scale-[1.02] transition-transform duration-200">
-                    <img 
-                      src="/hostel-qr-code.png" 
-                      alt="Hostel Payment QR Code" 
-                      className="w-44 h-44 sm:w-52 sm:h-52 object-contain select-none"
-                    />
-                  </div>
-                  <div className="mt-2.5 flex items-center gap-2 text-[11px] text-[#9FB9C1]">
-                    <span>Scan with any UPI app (GPay / PhonePe / Paytm)</span>
-                    <span>·</span>
-                    <a 
-                      href="/hostel-qr-notice.jpg" 
-                      target="_blank" 
-                      rel="noopener noreferrer"
-                      className="text-[#00F5B8] hover:underline inline-flex items-center gap-0.5"
-                    >
-                      <span>Official notice</span>
-                      <ExternalLink className="w-3 h-3" />
-                    </a>
+              {/* Official GMIT Kotak Payment QR Code (Scannable, High-Contrast Vector SVG) */}
+              <div className="p-5 rounded-2xl bg-[#051117]/90 border border-[#00F5B8]/25 shadow-[0_8px_32px_rgba(0,0,0,0.6)] text-center space-y-3 relative overflow-hidden">
+                <div className="inline-block p-3.5 bg-white rounded-xl shadow-[0_0_28px_rgba(0,245,184,0.25)] border border-[#00F5B8]/30 transition-transform duration-200 hover:scale-[1.02]">
+                  <QRCodeSVG
+                    value="https://erp.gmit.info/kotak/payments_gen_2.PHP"
+                    size={200}
+                    level="H"
+                    includeMargin={true}
+                    className="mx-auto"
+                  />
+                  <div className="text-[10px] font-mono font-bold text-gray-800 mt-1 uppercase tracking-wider">
+                    Kotak Hostel Fee Portal
                   </div>
                 </div>
 
-                {/* Quick Copy Chips */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2 border-t border-[#00F5B8]/15">
-                  {/* Copy Amount */}
-                  <div className="flex items-center justify-between p-2.5 rounded-lg bg-[#061419] border border-[#00F5B8]/20">
-                    <div>
-                      <span className="text-[10px] text-[#9FB9C1] block">Payable Amount</span>
-                      <span className="text-sm font-bold font-mono text-[#00F5B8]">{formatINR(registration.amount)}</span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => copyAmount(registration.amount.toString())}
-                      className="px-2 py-1 text-[10px] font-semibold rounded bg-[#00F5B8]/15 hover:bg-[#00F5B8]/25 text-[#00F5B8] border border-[#00F5B8]/30 flex items-center gap-1 transition-colors"
-                    >
-                      {copiedAmount ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
-                      <span>{copiedAmount ? 'Copied' : 'Copy'}</span>
-                    </button>
+                <div className="space-y-1">
+                  <div className="text-xs font-semibold text-[#F0FDF9]">
+                    Official GMIT Kotak Mahindra Payment Gateway
                   </div>
-
-                  {/* Copy Reference ID / UTR Remark */}
-                  <div className="flex items-center justify-between p-2.5 rounded-lg bg-[#061419] border border-[#00F5B8]/20">
-                    <div>
-                      <span className="text-[10px] text-[#9FB9C1] block">Payment Remark (Ref ID)</span>
-                      <span className="text-xs font-bold font-mono text-[#F0FDF9]">{registration.referenceId}</span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => copyRef(registration.referenceId)}
-                      className="px-2 py-1 text-[10px] font-semibold rounded bg-[#00F5B8]/15 hover:bg-[#00F5B8]/25 text-[#00F5B8] border border-[#00F5B8]/30 flex items-center gap-1 transition-colors"
-                    >
-                      {copiedRef ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
-                      <span>{copiedRef ? 'Copied' : 'Copy'}</span>
-                    </button>
+                  <div className="text-[11px] text-[#9FB9C1]">
+                    Pay exact total: <strong className="font-mono text-[#00F5B8]">{formatINR(registration.amount)}</strong>
                   </div>
                 </div>
 
-                {/* Direct Portal Link */}
-                <div className="mt-3">
+                <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-2">
                   <a
                     href="https://erp.gmit.info/kotak/payments_gen_2.PHP"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="w-full py-2 px-3 text-xs flex items-center justify-center gap-1.5 rounded-lg bg-[#0B1E26] hover:bg-[#102B36] border border-[#00F5B8]/25 text-[#00F5B8] transition-colors"
+                    className="btn-secondary w-full sm:w-auto inline-flex items-center justify-center gap-1.5 py-2.5 px-4 text-xs font-semibold rounded-lg text-[#00F5B8] border border-[#00F5B8]/30 hover:bg-[#00F5B8]/10 hover:-translate-y-0.5 active:translate-y-0 transition-all"
                   >
-                    <span>Open Official Kotak Portal in New Tab</span>
-                    <ExternalLink className="w-3 h-3" />
+                    <span>Open Kotak Payment Portal</span>
+                    <ExternalLink className="w-3.5 h-3.5" />
                   </a>
-                </div>
 
-                {/* Step guidance */}
-                <div className="mt-3 p-2.5 rounded-lg bg-[#00F5B8]/5 border border-[#00F5B8]/15 text-[11px] text-[#9FB9C1] space-y-1">
-                  <div className="font-semibold text-[#F0FDF9] flex items-center gap-1">
-                    <Info className="w-3 h-3 text-[#00F5B8]" />
-                    <span>How to complete your payment:</span>
-                  </div>
-                  <ol className="list-decimal list-inside space-y-0.5 pl-1 text-[10.5px]">
-                    <li>Scan the QR code with any UPI app or open the Kotak portal.</li>
-                    <li>Pay <strong className="text-[#00F5B8]">{formatINR(registration.amount)}</strong> &amp; write Reference ID <strong className="font-mono text-[#F0FDF9]">{registration.referenceId}</strong> in remarks.</li>
-                    <li>Save your payment confirmation screenshot or receipt.</li>
-                    <li>Click the button below to upload your screenshot for desk verification.</li>
-                  </ol>
+                  <a
+                    href="/hostel-qr-notice.jpg"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-[11px] text-[#9FB9C1] hover:text-[#00F5B8] underline transition-colors"
+                  >
+                    View Official Notice
+                  </a>
                 </div>
               </div>
 
-              {/* Primary Action Button: Upload Screenshot */}
+              {/* Primary Action: Upload Receipt / Proof */}
               <button
+                type="button"
                 onClick={onOpenScreenshotUpload}
                 disabled={isProcessing}
                 className="btn-primary w-full py-3.5 px-6 font-bold text-sm sm:text-base flex items-center justify-center gap-2.5 shadow-[0_0_24px_rgba(0,245,184,0.35)] hover:shadow-[0_0_36px_rgba(0,245,184,0.55)] hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.99] rounded-xl transition-all duration-200 group"
               >
-                <Upload className="w-5 h-5 text-[#021713] transition-transform duration-200 group-hover:scale-110" />
-                <span>I Have Paid → Upload Payment Screenshot</span>
+                <Upload className="w-4 h-4 text-[#021713] transition-transform duration-200 group-hover:scale-110" />
+                <span>Upload Payment Receipt / Proof</span>
                 <ArrowRight className="w-4 h-4 text-[#021713] transition-transform duration-200 group-hover:translate-x-1" />
               </button>
             </motion.div>

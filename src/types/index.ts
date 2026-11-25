@@ -20,6 +20,18 @@ export type LogicalVerificationStatus =
 export type ImageUploadSource = 'student' | 'admin' | 'staff';
 export type ImageType = 'payment_proof' | 'profile_image' | 'other';
 
+export interface MealSelections {
+  breakfast: boolean;
+  lunch: boolean;
+  dinner: boolean;
+}
+
+export const MEAL_PRICES = {
+  breakfast: 50,
+  lunch: 60,
+  dinner: 60,
+} as const;
+
 export interface RegistrationImage {
   id: string;
   student_id?: string | null;
@@ -96,6 +108,8 @@ export interface Registration {
   screenshot_review_reason?: string | null;
   checked_in_at?: string | null;
   checked_in_by?: string | null;
+  meals?: MealSelections;
+  meals_total?: number;
   created_at: string;
   expires_at: string;
 }
@@ -133,6 +147,8 @@ export interface PublicRegistration {
   isTeamLeader?: boolean;
   teamBatchId?: string | null;
   adminNote?: string | null;
+  meals?: MealSelections;
+  mealsTotal?: number;
   teamMembers?: Array<{
     id: string;
     referenceId: string;

@@ -5,17 +5,12 @@ import { LogoPlaceholder } from '../components/LogoPlaceholder';
 import { PaymentStatusBadge } from '../components/PaymentStatusBadge';
 import { TiltCard } from '../components/TiltCard';
 import { formatINR, formatDate } from '../lib/formatters';
-import { 
-  getRegistrationPublic, 
-  sendConfirmationEmail, 
-  dispatchTeamConfirmationEmails,
-  uploadScreenshot,
-  getSignedScreenshotUrl
-} from '../lib/api';
+import { getRegistrationPublic, sendConfirmationEmail, dispatchTeamConfirmationEmails } from '../lib/api';
 import { useToast } from '../context/ToastContext';
 import type { PublicRegistration } from '../types';
 import { Skeleton } from '../components/Skeleton';
 import { ScreenshotUpload } from '../components/ScreenshotUpload';
+import { uploadScreenshot } from '../lib/api';
 import { 
   CheckCircle2, 
   Send, 
@@ -32,11 +27,10 @@ import {
   Upload,
   RefreshCw,
   AlertCircle,
-  FileText,
-  Download,
-  Eye,
-  ZoomIn,
-  X
+  Coffee,
+  Sun,
+  Moon,
+  Utensils
 } from 'lucide-react';
 
 export const ConfirmationPage: React.FC = () => {
@@ -60,42 +54,12 @@ export const ConfirmationPage: React.FC = () => {
     amount: number;
   }> | null>(null);
   const [showScreenshotModal, setShowScreenshotModal] = useState(false);
-  const [receiptSignedUrl, setReceiptSignedUrl] = useState<string | null>(null);
-  const [loadingReceipt, setLoadingReceipt] = useState(false);
-  const [receiptLightboxOpen, setReceiptLightboxOpen] = useState(false);
-
-  useEffect(() => {
-    let isMounted = true;
-    async function fetchReceiptUrl() {
-      if (registration?.screenshotPath) {
-        setLoadingReceipt(true);
-        try {
-          const url = await getSignedScreenshotUrl(registration.screenshotPath);
-          if (isMounted) setReceiptSignedUrl(url);
-        } catch {
-          if (isMounted) setReceiptSignedUrl(null);
-        } finally {
-          if (isMounted) setLoadingReceipt(false);
-        }
-      } else {
-        setReceiptSignedUrl(null);
-      }
-    }
-    fetchReceiptUrl();
-    return () => {
-      isMounted = false;
-    };
-  }, [registration?.screenshotPath]);
 
   const reloadRegistration = async () => {
     if (!scanToken) return;
     try {
       const data = await getRegistrationPublic(scanToken);
       setRegistration(data);
-      if (data.screenshotPath) {
-        const url = await getSignedScreenshotUrl(data.screenshotPath);
-        setReceiptSignedUrl(url);
-      }
     } catch {}
   };
 
@@ -565,6 +529,33 @@ export const ConfirmationPage: React.FC = () => {
                   </span>
                 </div>
 
+                {/* Selected Meals Indicator */}
+                {(registration.meals?.breakfast || registration.meals?.lunch || registration.meals?.dinner) && (
+                  <div className="p-2.5 rounded-xl bg-[#00F5B8]/10 border border-[#00F5B8]/25 text-xs space-y-1">
+                    <span className="text-[10px] font-mono uppercase tracking-wider text-[#00F5B8] block font-bold flex items-center gap-1">
+                      <Utensils className="w-3 h-3" />
+                      Hostel Mess Meals Included
+                    </span>
+                    <div className="flex flex-wrap gap-2 pt-0.5 text-[11px] text-[#F0FDF9]">
+                      {registration.meals?.breakfast && (
+                        <span className="inline-flex items-center gap-1 bg-[#00F5B8]/15 px-2 py-0.5 rounded border border-[#00F5B8]/30 font-medium">
+                          <Coffee className="w-3 h-3 text-[#00F5B8]" /> Breakfast (₹50/d)
+                        </span>
+                      )}
+                      {registration.meals?.lunch && (
+                        <span className="inline-flex items-center gap-1 bg-[#00F5B8]/15 px-2 py-0.5 rounded border border-[#00F5B8]/30 font-medium">
+                          <Sun className="w-3 h-3 text-[#00F5B8]" /> Lunch (₹60/d)
+                        </span>
+                      )}
+                      {registration.meals?.dinner && (
+                        <span className="inline-flex items-center gap-1 bg-[#00F5B8]/15 px-2 py-0.5 rounded border border-[#00F5B8]/30 font-medium">
+                          <Moon className="w-3 h-3 text-[#00F5B8]" /> Dinner (₹60/d)
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                )}
+
                 {/* Prominent Room Allotment Section */}
                 <div className="pt-2.5 border-t border-[#00F5B8]/15">
                   {registration.roomNumber ? (
@@ -616,6 +607,16 @@ export const ConfirmationPage: React.FC = () => {
                 <QrCode className="w-3.5 h-3.5 transition-transform duration-200 group-hover:scale-110" />
                 <span>Print / Save pass</span>
               </button>
+
+              <button
+                type="button"
+                onClick={() => setShowScreenshotModal(true)}
+                className="btn-secondary py-2.5 px-3 text-xs flex items-center justify-center gap-1.5 rounded-lg border border-[#00F5B8]/30 text-[#00F5B8] hover:bg-[#00F5B8]/10 hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200"
+                title="Upload or update payment receipt / transaction proof"
+              >
+                <Upload className="w-3.5 h-3.5" />
+                <span>Upload Receipt</span>
+              </button>
             </div>
 
             {/* Check-in counter notice & desk support */}
@@ -639,120 +640,6 @@ export const ConfirmationPage: React.FC = () => {
             </div>
           </div>
         </TiltCard>
-
-        {/* OFFICIAL PAYMENT RECEIPT & DOCUMENTATION CARD */}
-        <div className="rounded-xl bg-[#061419]/90 backdrop-blur-xl border border-[#00F5B8]/20 shadow-[0_8px_32px_rgba(0,0,0,0.65)] hover:border-[#00F5B8]/35 transition-all duration-300 p-5 sm:p-6 text-[#F0FDF9] overflow-hidden relative">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[#00F5B8]/15">
-            <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-lg bg-[#00F5B8]/15 border border-[#00F5B8]/30 flex items-center justify-center text-[#00F5B8]">
-                <FileText className="w-4 h-4" />
-              </div>
-              <div>
-                <h3 className="text-sm sm:text-base font-bold text-[#F0FDF9] font-heading flex items-center gap-2">
-                  <span>Payment Receipt &amp; Records</span>
-                  {registration.screenshotPath ? (
-                    <span className="text-[10px] font-mono font-bold bg-[#00F5B8]/15 text-[#00F5B8] px-2 py-0.5 rounded border border-[#00F5B8]/30">
-                      Receipt Attached
-                    </span>
-                  ) : (
-                    <span className="text-[10px] font-mono font-medium bg-[#9FB9C1]/15 text-[#9FB9C1] px-2 py-0.5 rounded border border-[#9FB9C1]/20">
-                      Optional
-                    </span>
-                  )}
-                </h3>
-                <p className="text-xs text-[#9FB9C1] mt-0.5">
-                  Official Kotak gateway confirmation, counter fee slip, or bank debit proof
-                </p>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setShowScreenshotModal(true)}
-              className="btn-secondary py-2 px-3 text-xs flex items-center justify-center gap-1.5 rounded-lg border border-[#00F5B8]/30 text-[#00F5B8] hover:bg-[#00F5B8]/10 hover:shadow-[0_0_16px_rgba(0,245,184,0.2)] hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200 self-start sm:self-auto"
-            >
-              <Upload className="w-3.5 h-3.5" />
-              <span>{registration.screenshotPath ? 'Upload New / Updated Receipt' : 'Upload Payment Receipt'}</span>
-            </button>
-          </div>
-
-          {/* Receipt Body */}
-          <div className="pt-4">
-            {loadingReceipt ? (
-              <div className="flex items-center justify-center py-6 gap-2 text-xs text-[#9FB9C1]">
-                <div className="w-4 h-4 rounded-full border-2 border-[#00F5B8] border-t-transparent animate-spin" />
-                <span>Loading secure receipt preview...</span>
-              </div>
-            ) : receiptSignedUrl ? (
-              <div className="flex flex-col sm:flex-row items-center sm:items-start gap-4 p-4 rounded-xl bg-[#071922]/70 border border-[#00F5B8]/20">
-                {/* Clickable thumbnail with hover overlay */}
-                <div 
-                  onClick={() => setReceiptLightboxOpen(true)}
-                  className="relative group cursor-pointer w-28 h-28 sm:w-32 sm:h-32 rounded-lg overflow-hidden bg-black/40 border border-[#00F5B8]/30 flex-shrink-0 shadow-[0_4px_16px_rgba(0,0,0,0.5)]"
-                >
-                  <img
-                    src={receiptSignedUrl}
-                    alt="Attached Payment Receipt"
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
-                  />
-                  <div className="absolute inset-0 bg-[#021713]/70 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center gap-1 text-[#00F5B8] text-xs font-semibold">
-                    <ZoomIn className="w-5 h-5" />
-                    <span>View</span>
-                  </div>
-                </div>
-
-                <div className="flex-1 text-center sm:text-left space-y-2">
-                  <div className="inline-flex items-center gap-1.5 text-xs text-[#00F5B8] font-semibold bg-[#00F5B8]/10 px-2.5 py-1 rounded-md border border-[#00F5B8]/20">
-                    <CheckCircle2 className="w-3.5 h-3.5" />
-                    <span>Receipt verified &amp; securely stored in Supabase Storage</span>
-                  </div>
-                  <p className="text-xs text-[#9FB9C1] leading-relaxed">
-                    This receipt document is attached directly to reference ID <strong className="font-mono text-[#F0FDF9]">{registration.referenceId}</strong>. You can inspect it in high resolution or upload an updated copy anytime.
-                  </p>
-                  <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 pt-1 text-xs">
-                    <button
-                      type="button"
-                      onClick={() => setReceiptLightboxOpen(true)}
-                      className="px-3 py-1.5 rounded-lg bg-[#0B1E26] hover:bg-[#102B36] border border-[#00F5B8]/30 text-[#F0FDF9] flex items-center gap-1.5 transition-colors"
-                    >
-                      <Eye className="w-3.5 h-3.5 text-[#00F5B8]" />
-                      <span>Inspect Fullscreen</span>
-                    </button>
-                    <a
-                      href={receiptSignedUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      download={`Receipt-${registration.referenceId}.jpg`}
-                      className="px-3 py-1.5 rounded-lg bg-[#0B1E26] hover:bg-[#102B36] border border-[#00F5B8]/30 text-[#9FB9C1] hover:text-[#00F5B8] flex items-center gap-1.5 transition-colors"
-                    >
-                      <Download className="w-3.5 h-3.5" />
-                      <span>Download File</span>
-                    </a>
-                  </div>
-                </div>
-              </div>
-            ) : (
-              <div className="flex flex-col sm:flex-row items-center justify-between gap-4 p-4 rounded-xl bg-[#071922]/50 border border-dashed border-[#00F5B8]/25 text-center sm:text-left">
-                <div className="space-y-1">
-                  <div className="text-xs font-semibold text-[#F0FDF9]">
-                    No receipt or physical fee slip attached yet
-                  </div>
-                  <p className="text-[11px] text-[#9FB9C1] max-w-md">
-                    If you paid via Kotak netbanking/UPI or received a physical fee receipt at the hostel counter, you can upload a photo here for your permanent digital record.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setShowScreenshotModal(true)}
-                  className="px-4 py-2 rounded-lg bg-[#00F5B8]/15 hover:bg-[#00F5B8]/25 text-[#00F5B8] border border-[#00F5B8]/35 text-xs font-bold flex items-center gap-1.5 transition-all shadow-[0_0_12px_rgba(0,245,184,0.15)] flex-shrink-0"
-                >
-                  <Upload className="w-3.5 h-3.5" />
-                  <span>Attach Receipt Now</span>
-                </button>
-              </div>
-            )}
-          </div>
-        </div>
 
         {/* ALL TEAM MEMBER PASSES (When part of group registration) */}
         {teamPasses && teamPasses.length > 1 && (
@@ -893,89 +780,13 @@ export const ConfirmationPage: React.FC = () => {
           </Link>
         </div>
 
-        {/* RECEIPT LIGHTBOX MODAL */}
-        {receiptLightboxOpen && receiptSignedUrl && (
-          <div 
-            className="fixed inset-0 z-50 bg-black/90 backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in duration-200"
-            onClick={() => setReceiptLightboxOpen(false)}
-          >
-            <div 
-              className="relative max-w-4xl w-full max-h-[90vh] bg-[#061419] rounded-2xl border border-[#00F5B8]/40 shadow-[0_0_40px_rgba(0,245,184,0.25)] flex flex-col overflow-hidden"
-              onClick={(e) => e.stopPropagation()}
-            >
-              {/* Lightbox Header */}
-              <div className="flex items-center justify-between p-4 border-b border-[#00F5B8]/20 bg-[#071922]">
-                <div className="flex items-center gap-2">
-                  <FileText className="w-4 h-4 text-[#00F5B8]" />
-                  <span className="text-xs sm:text-sm font-bold text-[#F0FDF9]">
-                    Payment Receipt · {registration.referenceId}
-                  </span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <a
-                    href={receiptSignedUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="p-1.5 rounded-lg bg-[#0B1E26] hover:bg-[#102B36] text-[#00F5B8] border border-[#00F5B8]/30 transition-colors"
-                    title="Open in new window"
-                  >
-                    <ExternalLink className="w-4 h-4" />
-                  </a>
-                  <button
-                    type="button"
-                    onClick={() => setReceiptLightboxOpen(false)}
-                    className="p-1.5 rounded-lg bg-[#0B1E26] hover:bg-[#AB252C]/30 text-[#9FB9C1] hover:text-[#F87171] border border-[#00F5B8]/20 transition-colors"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
-
-              {/* Lightbox Image Container */}
-              <div className="p-4 overflow-auto flex items-center justify-center bg-black/60 max-h-[calc(90vh-120px)]">
-                <img
-                  src={receiptSignedUrl}
-                  alt="Full Resolution Payment Receipt"
-                  className="max-w-full max-h-[72vh] object-contain rounded-lg border border-[#00F5B8]/20 shadow-2xl"
-                />
-              </div>
-
-              {/* Lightbox Footer */}
-              <div className="p-3 bg-[#071922] border-t border-[#00F5B8]/15 flex items-center justify-between text-xs text-[#9FB9C1]">
-                <span>Stored in Supabase Storage · {registration.fullName}</span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setReceiptLightboxOpen(false);
-                    setShowScreenshotModal(true);
-                  }}
-                  className="text-[#00F5B8] hover:underline flex items-center gap-1 font-semibold"
-                >
-                  <Upload className="w-3.5 h-3.5" />
-                  <span>Upload Different Receipt</span>
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* MODAL: POST-CONFIRMATION RECEIPT UPLOAD */}
+        {/* Payment Receipt Upload Modal */}
         {showScreenshotModal && (
           <ScreenshotUpload
             scanToken={scanToken || ''}
             referenceId={registration.referenceId}
-            title={registration.isPaid ? 'Upload Payment Receipt' : 'Upload Payment Proof'}
-            description={
-              registration.isPaid
-                ? 'Upload your official Kotak payment receipt, counter fee slip, or bank transaction confirmation.'
-                : 'Upload a clear screenshot of your UPI or bank payment showing the UTR / Transaction ID and amount.'
-            }
-            submitButtonText={registration.isPaid ? 'Upload Receipt' : 'Submit for Verification'}
-            defaultNote={registration.isPaid ? 'Official payment receipt / counter fee slip' : ''}
             onClose={() => setShowScreenshotModal(false)}
-            onUploadSuccess={async () => {
-              await reloadRegistration();
-            }}
+            onUploadSuccess={reloadRegistration}
             onSubmit={handleScreenshotSubmit}
           />
         )}

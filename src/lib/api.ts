@@ -9,6 +9,7 @@
 // =============================================================================
 
 import { supabase } from './supabase';
+import { MEAL_PRICES } from '../types';
 import type {
   Registration,
   PublicRegistration,
@@ -22,6 +23,7 @@ import type {
   LogicalVerificationStatus,
   RegistrationImage,
   ImageUploadSource,
+  MealSelections,
 } from '../types';
 
 export function mapToLogicalStatus(
@@ -94,6 +96,7 @@ export async function createRegistration(payload: {
   emergencyContact?: string;
   checkInDate: string;
   checkOutDate: string;
+  meals?: MealSelections;
 }): Promise<{
   success: boolean;
   referenceId: string;
@@ -109,6 +112,12 @@ export async function createRegistration(payload: {
       body: payload,
     });
     if (!error && data && data.success) {
+      if (typeof window !== 'undefined' && payload.meals) {
+        try {
+          localStorage.setItem(`meals_${data.scanToken}`, JSON.stringify(payload.meals));
+          localStorage.setItem(`meals_${data.referenceId}`, JSON.stringify(payload.meals));
+        } catch {}
+      }
       return data;
     }
     if (data && data.error) {
@@ -128,6 +137,12 @@ export async function createRegistration(payload: {
       payload,
     });
     if (!rpcErr && rpcData && rpcData.success) {
+      if (typeof window !== 'undefined' && payload.meals) {
+        try {
+          localStorage.setItem(`meals_${rpcData.scanToken}`, JSON.stringify(payload.meals));
+          localStorage.setItem(`meals_${rpcData.referenceId}`, JSON.stringify(payload.meals));
+        } catch {}
+      }
       return rpcData;
     }
     if (rpcErr) {
@@ -176,7 +191,14 @@ export async function createRegistration(payload: {
   const checkIn = new Date(payload.checkInDate);
   const checkOut = new Date(payload.checkOutDate);
   const nights = Math.max(1, Math.ceil((checkOut.getTime() - checkIn.getTime()) / (1000 * 60 * 60 * 24)));
-  const amount = (nights * perNightFee) + flatFee;
+
+  const mealSelections = payload.meals || { breakfast: false, lunch: false, dinner: false };
+  const dailyMeals = (mealSelections.breakfast ? MEAL_PRICES.breakfast : 0) +
+                     (mealSelections.lunch ? MEAL_PRICES.lunch : 0) +
+                     (mealSelections.dinner ? MEAL_PRICES.dinner : 0);
+  const mealsTotal = dailyMeals * nights;
+  const amount = (nights * perNightFee) + flatFee + mealsTotal;
+  const mealTag = `[Meals:B=${mealSelections.breakfast ? 1 : 0},L=${mealSelections.lunch ? 1 : 0},D=${mealSelections.dinner ? 1 : 0}]`;
 
   const isExempt = amount === 0 || !paymentsEnabled;
   const initialStatus: PaymentStatus = isExempt ? 'paid' : 'pending';
@@ -200,6 +222,7 @@ export async function createRegistration(payload: {
       payment_status: initialStatus,
       payment_method: isExempt ? 'exempt_free' : null,
       paid_at: isExempt ? new Date().toISOString() : null,
+      admin_note: mealTag,
       expires_at: expiresAt,
     })
     .select('id, reference_id, scan_token, amount, expires_at, payment_status')
@@ -207,6 +230,13 @@ export async function createRegistration(payload: {
 
   if (insertError || !newReg) {
     throw new Error(insertError?.message || 'Failed to create registration.');
+  }
+
+  if (typeof window !== 'undefined') {
+    try {
+      localStorage.setItem(`meals_${newReg.scan_token}`, JSON.stringify(mealSelections));
+      localStorage.setItem(`meals_${newReg.reference_id}`, JSON.stringify(mealSelections));
+    } catch {}
   }
 
   return {
@@ -272,6 +302,42 @@ export function extractRoomNumber(note?: string | null, directRoom?: string | nu
   if (!note) return null;
   const match = note.match(/\[Room:\s*([^\]]+)\]/i) || note.match(/Room:\s*([^\n,]+)/i);
   return match ? match[1].trim() : null;
+}
+
+export function extractMeals(noteText?: string | null, tokenOrRef?: string): { meals: MealSelections; mealsTotal: number } {
+  let meals: MealSelections = { breakfast: false, lunch: false, dinner: false };
+  let found = false;
+
+  if (typeof window !== 'undefined' && tokenOrRef) {
+    try {
+      const raw = localStorage.getItem(`meals_${tokenOrRef}`);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') {
+          meals = {
+            breakfast: Boolean(parsed.breakfast),
+            lunch: Boolean(parsed.lunch),
+            dinner: Boolean(parsed.dinner),
+          };
+          found = true;
+        }
+      }
+    } catch {}
+  }
+
+  if (!found && noteText) {
+    const match = noteText.match(/\[Meals:B=([01]),L=([01]),D=([01])\]/i);
+    if (match) {
+      meals = {
+        breakfast: match[1] === '1',
+        lunch: match[2] === '1',
+        dinner: match[3] === '1',
+      };
+      found = true;
+    }
+  }
+
+  return { meals, mealsTotal: 0 };
 }
 
 export function markPaymentLocally(
@@ -392,7 +458,13 @@ export async function getRegistrationPublic(scanTokenOrRef: string): Promise<Pub
 
     let finalAmount = Number(rawAmount);
     const safeNights = Math.max(1, Number(rawNights || 1));
-    const perPerson = safeNights * Number(rawRate || 300) + Number(rawFlat || 0);
+    const mealInfo = extractMeals(noteText, clean);
+    const dailyMealsRate = (mealInfo.meals.breakfast ? MEAL_PRICES.breakfast : 0) +
+                           (mealInfo.meals.lunch ? MEAL_PRICES.lunch : 0) +
+                           (mealInfo.meals.dinner ? MEAL_PRICES.dinner : 0);
+    const mealsTotalPerPerson = dailyMealsRate * safeNights;
+    const totalMealsAmount = mealsTotalPerPerson * (isTeamLeader ? teamMembersCount : 1);
+    const perPerson = safeNights * Number(rawRate || 300) + Number(rawFlat || 0) + mealsTotalPerPerson;
 
     if (teamMembersCount > 1 && isTeamLeader) {
       const calculatedTotal = perPerson * teamMembersCount;
@@ -409,9 +481,19 @@ export async function getRegistrationPublic(scanTokenOrRef: string): Promise<Pub
           // ignore
         }
       }
+    } else {
+      finalAmount = Math.max(finalAmount, perPerson);
     }
 
-    return { teamMembersCount, isTeamLeader, teamBatchId, noteText, finalAmount };
+    return { 
+      teamMembersCount, 
+      isTeamLeader, 
+      teamBatchId, 
+      noteText, 
+      finalAmount, 
+      meals: mealInfo.meals, 
+      mealsTotal: totalMealsAmount 
+    };
   };
 
   // Helper to apply local payment override if available
@@ -484,6 +566,8 @@ export async function getRegistrationPublic(scanTokenOrRef: string): Promise<Pub
         isTeamLeader: rpcData.is_team_leader ?? team.isTeamLeader,
         teamBatchId: rpcData.team_batch_id || team.teamBatchId,
         adminNote: rpcData.admin_note || team.noteText,
+        meals: team.meals,
+        mealsTotal: team.mealsTotal,
         teamMembers: Array.isArray(rpcData.team_members) && rpcData.team_members.length > 0 ? rpcData.team_members : undefined,
       };
     }
@@ -524,6 +608,8 @@ export async function getRegistrationPublic(scanTokenOrRef: string): Promise<Pub
         isTeamLeader: team.isTeamLeader,
         teamBatchId: team.teamBatchId,
         adminNote: team.noteText,
+        meals: team.meals,
+        mealsTotal: team.mealsTotal,
       };
     }
   } catch {
@@ -594,6 +680,8 @@ export async function getRegistrationPublic(scanTokenOrRef: string): Promise<Pub
     isTeamLeader: team.isTeamLeader,
     teamBatchId: team.teamBatchId,
     adminNote: team.noteText,
+    meals: team.meals,
+    mealsTotal: team.mealsTotal,
   };
 }
 
@@ -911,13 +999,11 @@ export async function uploadScreenshot(
   const clean = scanToken.trim();
   const { data: reg, error: fetchErr } = await supabase
     .from('registrations')
-    .select('id, reference_id, payment_status')
+    .select('id, reference_id')
     .or(`scan_token.eq.${clean},reference_id.eq.${clean}`)
     .single();
 
   if (fetchErr || !reg) throw new Error('Registration not found');
-
-  const isAlreadyPaid = reg.payment_status === 'paid' || reg.payment_status === 'paid_at_desk';
 
   const match = base64Image.match(/^data:(image\/[a-zA-Z+]+);base64,(.+)$/);
   const mimeType = match ? match[1] : (options?.imageFormat || 'image/webp');
@@ -971,7 +1057,7 @@ export async function uploadScreenshot(
       registration_id: reg.id,
       storage_bucket: bucketUsed,
       storage_path: filePath,
-      image_type: isAlreadyPaid ? 'profile_image' : 'payment_proof',
+      image_type: 'payment_proof',
       upload_source: source,
       original_file_size: options?.originalFileSize || byteArray.length,
       compressed_file_size: options?.compressedFileSize || byteArray.length,
@@ -986,30 +1072,24 @@ export async function uploadScreenshot(
   }
 
   // Update registration
-  const updatePayload: Record<string, any> = {
-    screenshot_path: filePath,
-    admin_note: userNote ? `[${source.toUpperCase()}] ${userNote}` : null,
-  };
-
-  if (!isAlreadyPaid) {
-    updatePayload.payment_status = 'under_review';
-    updatePayload.screenshot_review_reason = null;
-  }
-
   await supabase
     .from('registrations')
-    .update(updatePayload)
+    .update({
+      payment_status: 'under_review',
+      screenshot_path: filePath,
+      admin_note: userNote ? `[${source.toUpperCase()}] ${userNote}` : null,
+      screenshot_review_reason: null,
+    })
     .eq('id', reg.id);
 
   return {
     success: true,
-    status: isAlreadyPaid ? reg.payment_status : 'under_review',
-    logicalStatus: isAlreadyPaid ? 'CONFIRMED' : 'PENDING',
+    status: 'under_review',
+    logicalStatus: 'PENDING',
     storagePath: filePath,
     storageBucket: bucketUsed,
-    message: isAlreadyPaid
-      ? 'Official payment receipt uploaded and attached to your confirmed booking!'
-      : 'Payment verification is in progress. Our committee will review your payment details. If your payment is successfully verified, you will receive your accommodation QR code and confirmation email. Please wait for confirmation from the committee.',
+    message:
+      'Payment verification is in progress. Our committee will review your payment details. If your payment is successfully verified, you will receive your accommodation QR code and confirmation email. Please wait for confirmation from the committee.',
   };
 }
 
@@ -1486,6 +1566,7 @@ export async function createTeamRegistrations(payload: {
   checkInDate: string;
   checkOutDate: string;
   collegeOrOrganisation?: string;
+  meals?: MealSelections;
   members: Array<{
     fullName: string;
     phone: string;
@@ -1518,6 +1599,9 @@ export async function createTeamRegistrations(payload: {
     throw new Error('At least one team member is required.');
   }
 
+  const mealSelections = payload.meals || { breakfast: false, lunch: false, dinner: false };
+  const mealTag = `[Meals:B=${mealSelections.breakfast ? 1 : 0},L=${mealSelections.lunch ? 1 : 0},D=${mealSelections.dinner ? 1 : 0}]`;
+
   // 1. Try atomic database RPC first (single transaction, rock-solid)
   try {
     const { data: rpcRes, error: rpcErr } = await supabase.rpc('create_team_registrations', {
@@ -1536,6 +1620,17 @@ export async function createTeamRegistrations(payload: {
         scanToken: m.scanToken || m.scan_token,
         amount: Number(m.amount),
       }));
+
+      if (typeof window !== 'undefined' && payload.meals) {
+        try {
+          allMembers.forEach((m: any) => {
+            localStorage.setItem(`meals_${m.scanToken}`, JSON.stringify(mealSelections));
+            localStorage.setItem(`meals_${m.referenceId}`, JSON.stringify(mealSelections));
+          });
+          localStorage.setItem(`meals_${primary.scanToken}`, JSON.stringify(mealSelections));
+          localStorage.setItem(`meals_${primary.referenceId}`, JSON.stringify(mealSelections));
+        } catch {}
+      }
 
       return {
         success: true,
@@ -1584,7 +1679,11 @@ export async function createTeamRegistrations(payload: {
   const checkIn = new Date(payload.checkInDate);
   const checkOut = new Date(payload.checkOutDate);
   const nights = Math.max(1, Math.ceil((checkOut.getTime() - checkIn.getTime()) / (1000 * 60 * 60 * 24)));
-  const perPersonAmount = (nights * perNightFee) + flatFee;
+  const dailyMeals = (mealSelections.breakfast ? MEAL_PRICES.breakfast : 0) +
+                     (mealSelections.lunch ? MEAL_PRICES.lunch : 0) +
+                     (mealSelections.dinner ? MEAL_PRICES.dinner : 0);
+  const mealsTotalPerPerson = dailyMeals * nights;
+  const perPersonAmount = (nights * perNightFee) + flatFee + mealsTotalPerPerson;
   const totalAmount = perPersonAmount * payload.members.length;
   const isExempt = totalAmount === 0 || !paymentsEnabled;
   const initialStatus: PaymentStatus = isExempt ? 'paid' : 'pending';
@@ -1600,7 +1699,7 @@ export async function createTeamRegistrations(payload: {
     const cleanEmail = member.email.trim().toLowerCase();
     const memberAmount = isLeader ? totalAmount : perPersonAmount;
 
-    const note = `[TeamBatch:${teamBatchId}] Member ${i + 1} of ${payload.members.length} (Lead: ${payload.members[0].fullName})${isLeader ? ' [Leader]' : ''} [TeamMembers:${payload.members.length}] [TotalBatchAmount:${totalAmount}]`;
+    const note = `[TeamBatch:${teamBatchId}] Member ${i + 1} of ${payload.members.length} (Lead: ${payload.members[0].fullName})${isLeader ? ' [Leader]' : ''} [TeamMembers:${payload.members.length}] [TotalBatchAmount:${totalAmount}] ${mealTag}`;
 
     const { data: reg, error: insertError } = await supabase
       .from('registrations')
@@ -1628,6 +1727,13 @@ export async function createTeamRegistrations(payload: {
 
     if (insertError || !reg) {
       throw new Error(insertError?.message || `Failed to create registration for ${member.fullName}`);
+    }
+
+    if (typeof window !== 'undefined' && payload.meals) {
+      try {
+        localStorage.setItem(`meals_${reg.scan_token}`, JSON.stringify(mealSelections));
+        localStorage.setItem(`meals_${reg.reference_id}`, JSON.stringify(mealSelections));
+      } catch {}
     }
 
     createdMembers.push({
