@@ -1099,6 +1099,177 @@ export async function uploadScreenshot(
   };
 }
 
+export interface DualProofUploadPayload {
+  receiptBase64: string;
+  phonepeBase64: string;
+  receiptMetadata?: {
+    originalFileSize?: number;
+    compressedFileSize?: number;
+    compressionPercentage?: number;
+    imageWidth?: number;
+    imageHeight?: number;
+    imageFormat?: string;
+    sha256Hash?: string;
+  };
+  phonepeMetadata?: {
+    originalFileSize?: number;
+    compressedFileSize?: number;
+    compressionPercentage?: number;
+    imageWidth?: number;
+    imageHeight?: number;
+    imageFormat?: string;
+    sha256Hash?: string;
+  };
+  claimedTxnId?: string;
+  userNote?: string;
+  matchReport?: import('./proofMatcher').ProofMatchReport | null;
+}
+
+async function uploadSingleProofToStorage(
+  regId: string,
+  base64Image: string,
+  suffix: 'receipt' | 'phonepe',
+  imageType: 'payment_receipt' | 'phonepe_screenshot',
+  metadata?: DualProofUploadPayload['receiptMetadata']
+): Promise<{ filePath: string; bucketUsed: string }> {
+  const match = base64Image.match(/^data:(image\/[a-zA-Z+]+);base64,(.+)$/);
+  const mimeType = match ? match[1] : (metadata?.imageFormat || 'image/webp');
+  const rawBase64 = match ? match[2] : base64Image;
+  const fileExt = mimeType.split('/')[1] || 'webp';
+
+  const byteCharacters = atob(rawBase64);
+  const byteNumbers = new Array(byteCharacters.length);
+  for (let i = 0; i < byteCharacters.length; i++) {
+    byteNumbers[i] = byteCharacters.charCodeAt(i);
+  }
+  const byteArray = new Uint8Array(byteNumbers);
+
+  const filePath = `payment-proofs/student-uploads/${regId}/${Date.now()}_${suffix}.${fileExt}`;
+  let bucketUsed = 'accommodation-assets';
+
+  const { error: uploadErr } = await supabase.storage
+    .from(bucketUsed)
+    .upload(filePath, byteArray, {
+      contentType: mimeType,
+      upsert: true,
+    });
+
+  let finalPath = filePath;
+  if (uploadErr) {
+    bucketUsed = 'payment-screenshots';
+    finalPath = `${regId}/${Date.now()}_${suffix}.${fileExt}`;
+    await supabase.storage
+      .from(bucketUsed)
+      .upload(finalPath, byteArray, {
+        contentType: mimeType,
+        upsert: true,
+      });
+  }
+
+  try {
+    await supabase.from('registration_images').insert({
+      registration_id: regId,
+      storage_bucket: bucketUsed,
+      storage_path: finalPath,
+      image_type: imageType,
+      upload_source: 'student',
+      original_file_size: metadata?.originalFileSize || byteArray.length,
+      compressed_file_size: metadata?.compressedFileSize || byteArray.length,
+      compression_percentage: metadata?.compressionPercentage || 0,
+      image_format: mimeType,
+      image_width: metadata?.imageWidth || null,
+      image_height: metadata?.imageHeight || null,
+      sha256_hash: metadata?.sha256Hash || null,
+    });
+  } catch (imgErr) {
+    console.warn('Note on registration_images insertion:', imgErr);
+  }
+
+  return { filePath: finalPath, bucketUsed };
+}
+
+export async function uploadDualPaymentProofs(
+  scanToken: string,
+  payload: DualProofUploadPayload
+): Promise<{
+  success: boolean;
+  status: string;
+  receiptPath: string;
+  phonepePath: string;
+  message: string;
+}> {
+  const clean = scanToken.trim();
+  const { data: reg, error: fetchErr } = await supabase
+    .from('registrations')
+    .select('id, reference_id, scan_token')
+    .or(`scan_token.eq.${clean},reference_id.eq.${clean}`)
+    .single();
+
+  if (fetchErr || !reg) throw new Error('Registration not found');
+
+  const [receiptRes, phonepeRes] = await Promise.all([
+    uploadSingleProofToStorage(
+      reg.id,
+      payload.receiptBase64,
+      'receipt',
+      'payment_receipt',
+      payload.receiptMetadata
+    ),
+    uploadSingleProofToStorage(
+      reg.id,
+      payload.phonepeBase64,
+      'phonepe',
+      'phonepe_screenshot',
+      payload.phonepeMetadata
+    ),
+  ]);
+
+  const { attachMatchReportToNote } = await import('./proofMatcher');
+  let finalAdminNote = payload.userNote?.trim()
+    ? `[STUDENT] ${payload.userNote.trim()}`
+    : '[STUDENT] Dual proof submitted (Receipt + PhonePe Screenshot)';
+
+  if (payload.matchReport) {
+    const reportWithPaths = {
+      ...payload.matchReport,
+      receiptPath: receiptRes.filePath,
+      phonepePath: phonepeRes.filePath,
+    };
+    finalAdminNote = attachMatchReportToNote(finalAdminNote, reportWithPaths);
+  }
+
+  const resolvedTxnId =
+    payload.claimedTxnId?.trim() ||
+    payload.matchReport?.matchedTxnId ||
+    undefined;
+
+  const updateData: Record<string, any> = {
+    payment_status: 'under_review',
+    screenshot_path: phonepeRes.filePath,
+    admin_note: finalAdminNote,
+    screenshot_review_reason: null,
+  };
+  if (resolvedTxnId) {
+    updateData.transaction_id = resolvedTxnId;
+  }
+
+  const { error: updateErr } = await supabase
+    .from('registrations')
+    .update(updateData)
+    .eq('id', reg.id);
+
+  if (updateErr) throw new Error(updateErr.message);
+
+  return {
+    success: true,
+    status: 'under_review',
+    receiptPath: receiptRes.filePath,
+    phonepePath: phonepeRes.filePath,
+    message:
+      'Both payment receipt and PhonePe screenshot uploaded and analyzed. Our committee will verify the matched proofs and send your QR pass via email.',
+  };
+}
+
 export async function getSignedScreenshotUrl(
   filePath: string,
   bucket = 'accommodation-assets',
@@ -2023,7 +2194,7 @@ export async function reviewScreenshot(
 
   if (decision === 'approve') {
     const txn = transactionId || `VERIFIED_UPI_${Date.now()}`;
-    const { error } = await supabase
+    const { data: updatedReg, error } = await supabase
       .from('registrations')
       .update({
         payment_status: 'paid',
@@ -2031,9 +2202,19 @@ export async function reviewScreenshot(
         transaction_id: txn,
         paid_at: new Date().toISOString(),
       })
-      .eq('id', registrationId);
+      .eq('id', registrationId)
+      .select('scan_token')
+      .single();
 
     if (error) throw new Error(error.message);
+
+    // Automatically trigger confirmation email with QR pass upon admin approval
+    if (updatedReg?.scan_token) {
+      sendConfirmationEmail(updatedReg.scan_token, false).catch((err) =>
+        console.warn('Background confirmation email trigger note:', err)
+      );
+    }
+
     return { success: true, status: 'paid' };
   } else {
     const { error } = await supabase

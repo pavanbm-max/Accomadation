@@ -9,8 +9,8 @@ import { getRegistrationPublic, sendConfirmationEmail, dispatchTeamConfirmationE
 import { useToast } from '../context/ToastContext';
 import type { PublicRegistration } from '../types';
 import { Skeleton } from '../components/Skeleton';
-import { ScreenshotUpload } from '../components/ScreenshotUpload';
-import { uploadScreenshot } from '../lib/api';
+import { ScreenshotUpload, DualProofSubmitPayload } from '../components/ScreenshotUpload';
+import { uploadDualPaymentProofs } from '../lib/api';
 import { 
   CheckCircle2, 
   Send, 
@@ -63,18 +63,9 @@ export const ConfirmationPage: React.FC = () => {
     } catch {}
   };
 
-  const handleScreenshotSubmit = async (base64Image: string, note: string, metadata?: any) => {
+  const handleDualProofSubmit = async (payload: DualProofSubmitPayload) => {
     if (!registration || !scanToken) return;
-    const res = await uploadScreenshot(scanToken, base64Image, note, {
-      uploadSource: 'student',
-      originalFileSize: metadata?.originalFileSize,
-      compressedFileSize: metadata?.compressedFileSize,
-      compressionPercentage: metadata?.compressionPercentage,
-      imageWidth: metadata?.imageWidth,
-      imageHeight: metadata?.imageHeight,
-      imageFormat: metadata?.imageFormat,
-      sha256Hash: metadata?.sha256Hash,
-    });
+    const res = await uploadDualPaymentProofs(scanToken, payload);
     toastSuccess(res.message);
     setShowScreenshotModal(false);
     await reloadRegistration();
@@ -296,9 +287,10 @@ export const ConfirmationPage: React.FC = () => {
           <ScreenshotUpload
             scanToken={scanToken || ''}
             referenceId={registration.referenceId}
+            expectedAmount={registration.amount}
             onClose={() => setShowScreenshotModal(false)}
             onUploadSuccess={reloadRegistration}
-            onSubmit={handleScreenshotSubmit}
+            onSubmitDual={handleDualProofSubmit}
           />
         )}
       </div>
@@ -354,9 +346,10 @@ export const ConfirmationPage: React.FC = () => {
           <ScreenshotUpload
             scanToken={scanToken || ''}
             referenceId={registration.referenceId}
+            expectedAmount={registration.amount}
             onClose={() => setShowScreenshotModal(false)}
             onUploadSuccess={reloadRegistration}
-            onSubmit={handleScreenshotSubmit}
+            onSubmitDual={handleDualProofSubmit}
           />
         )}
       </div>
@@ -785,9 +778,10 @@ export const ConfirmationPage: React.FC = () => {
           <ScreenshotUpload
             scanToken={scanToken || ''}
             referenceId={registration.referenceId}
+            expectedAmount={registration.amount}
             onClose={() => setShowScreenshotModal(false)}
             onUploadSuccess={reloadRegistration}
-            onSubmit={handleScreenshotSubmit}
+            onSubmitDual={handleDualProofSubmit}
           />
         )}
       </div>

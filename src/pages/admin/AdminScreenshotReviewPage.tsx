@@ -3,9 +3,10 @@ import { PaymentStatusBadge } from '../../components/PaymentStatusBadge';
 import { Modal } from '../../components/Modal';
 import { CameraCaptureModal } from '../../components/CameraCaptureModal';
 import { formatINR, formatDate } from '../../lib/formatters';
-import { getRegistrations, reviewScreenshot, getSignedScreenshotUrl } from '../../lib/api';
+import { getRegistrations, reviewScreenshot, getSignedScreenshotUrl, getRegistrationImages } from '../../lib/api';
+import { extractMatchReportFromNote, runProofMatchingEngine, ProofMatchReport } from '../../lib/proofMatcher';
 import { useToast } from '../../context/ToastContext';
-import type { Registration, PaymentStatus } from '../../types';
+import type { Registration, PaymentStatus, RegistrationImage } from '../../types';
 import { 
   FileCheck, 
   CheckCircle, 
@@ -40,6 +41,11 @@ export const AdminScreenshotReviewPage: React.FC = () => {
 
   // Signed URLs cache for loaded screenshots: { [storagePath]: signedUrl }
   const [signedUrls, setSignedUrls] = useState<Record<string, string>>({});
+  // Dual-proof images per registration ID
+  const [regImagesMap, setRegImagesMap] = useState<Record<string, RegistrationImage[]>>({});
+  // Live re-run match reports in admin session
+  const [liveMatchReports, setLiveMatchReports] = useState<Record<string, ProofMatchReport>>({});
+  const [matchingRegId, setMatchingRegId] = useState<string | null>(null);
 
   // Review Modals State
   const [activeReg, setActiveReg] = useState<Registration | null>(null);
@@ -67,28 +73,50 @@ export const AdminScreenshotReviewPage: React.FC = () => {
       );
       setAllRegistrations(proofSubmissions);
 
-      // Pre-fetch signed URLs for registrations with screenshots
-      const pathsToFetch = proofSubmissions
-        .map((r) => r.screenshot_path)
-        .filter((p): p is string => Boolean(p));
+      // Pre-fetch signed URLs for registrations with screenshots & match reports
+      const pathsToFetch: string[] = [];
+      for (const r of proofSubmissions) {
+        if (r.screenshot_path) pathsToFetch.push(r.screenshot_path);
+        const { report } = extractMatchReportFromNote(r.admin_note);
+        if (report?.receiptPath) pathsToFetch.push(report.receiptPath);
+        if (report?.phonepePath) pathsToFetch.push(report.phonepePath);
+      }
 
       const uniquePaths = Array.from(new Set(pathsToFetch));
-      const urlEntries = await Promise.all(
-        uniquePaths.map(async (path) => {
-          try {
-            const url = await getSignedScreenshotUrl(path);
-            return [path, url] as [string, string | null];
-          } catch {
-            return [path, null] as [string, string | null];
-          }
-        })
-      );
+      const [urlEntries, regImgEntries] = await Promise.all([
+        Promise.all(
+          uniquePaths.map(async (path) => {
+            try {
+              const url = await getSignedScreenshotUrl(path);
+              return [path, url] as [string, string | null];
+            } catch {
+              return [path, null] as [string, string | null];
+            }
+          })
+        ),
+        Promise.all(
+          proofSubmissions.map(async (r) => {
+            try {
+              const imgs = await getRegistrationImages(r.id);
+              return [r.id, imgs] as [string, RegistrationImage[]];
+            } catch {
+              return [r.id, []] as [string, RegistrationImage[]];
+            }
+          })
+        ),
+      ]);
 
       const urlMap: Record<string, string> = {};
       for (const [path, url] of urlEntries) {
         if (url) urlMap[path] = url;
       }
       setSignedUrls(urlMap);
+
+      const imgsMap: Record<string, RegistrationImage[]> = {};
+      for (const [id, imgs] of regImgEntries) {
+        if (imgs.length > 0) imgsMap[id] = imgs;
+      }
+      setRegImagesMap(imgsMap);
     } catch (e: any) {
       toastError(e.message || 'Failed to load review queue.');
     } finally {
@@ -373,7 +401,41 @@ export const AdminScreenshotReviewPage: React.FC = () => {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
           {filteredQueue.map((reg) => {
             const sourceInfo = getUploadSourceLabel(reg);
-            const signedUrl = reg.screenshot_path ? signedUrls[reg.screenshot_path] : null;
+            const { cleanNote, report: storedReport } = extractMatchReportFromNote(reg.admin_note);
+            const matchReport = liveMatchReports[reg.id] || storedReport;
+            const regImgs = regImagesMap[reg.id] || [];
+
+            const receiptImgObj = regImgs.find((i) => i.image_type === 'payment_receipt');
+            const phonepeImgObj = regImgs.find((i) => i.image_type === 'phonepe_screenshot');
+
+            const receiptUrl =
+              receiptImgObj?.signedUrl ||
+              (matchReport?.receiptPath ? signedUrls[matchReport.receiptPath] : null);
+            const phonepeUrl =
+              phonepeImgObj?.signedUrl ||
+              (matchReport?.phonepePath ? signedUrls[matchReport.phonepePath] : null) ||
+              (reg.screenshot_path ? signedUrls[reg.screenshot_path] : null);
+
+            const handleReRunMatch = async () => {
+              if (!receiptUrl || !phonepeUrl) return;
+              setMatchingRegId(reg.id);
+              try {
+                const newReport = await runProofMatchingEngine({
+                  receiptImage: receiptUrl,
+                  phonepeImage: phonepeUrl,
+                  receiptHash: receiptImgObj?.sha256_hash || undefined,
+                  phonepeHash: phonepeImgObj?.sha256_hash || undefined,
+                  claimedTxnId: reg.transaction_id || undefined,
+                  expectedAmount: reg.amount,
+                });
+                setLiveMatchReports((prev) => ({ ...prev, [reg.id]: newReport }));
+                toastSuccess(`Match engine completed: ${newReport.score}% (${newReport.verdict.replace('_', ' ')})`);
+              } catch (err: any) {
+                toastError(err.message || 'Failed to run match engine.');
+              } finally {
+                setMatchingRegId(null);
+              }
+            };
 
             return (
               <div
@@ -417,55 +479,161 @@ export const AdminScreenshotReviewPage: React.FC = () => {
                     </span>
                   </div>
 
-                  {/* Screenshot Thumbnail / Preview Area */}
+                  {/* Dual Proof Thumbnail / Preview Area */}
                   <div className="p-4 space-y-3">
-                    <div className="relative rounded-lg bg-[#0B1518] p-2 text-center border border-[#00F5B8]/20 flex flex-col items-center justify-center min-h-[160px] overflow-hidden">
-                      {signedUrl ? (
-                        <div className="relative w-full h-44 group/img flex items-center justify-center">
-                          <img
-                            src={signedUrl}
-                            alt="Payment Proof"
-                            className="w-full h-full object-contain rounded cursor-pointer transition-transform group-hover/img:scale-[1.02]"
-                            onClick={() => {
-                              setLightboxImageUrl(signedUrl);
-                              setLightboxTitle(`${reg.full_name} (${reg.reference_id})`);
-                            }}
-                          />
-                          <button
-                            onClick={() => {
-                              setLightboxImageUrl(signedUrl);
-                              setLightboxTitle(`${reg.full_name} (${reg.reference_id})`);
-                            }}
-                            className="absolute bottom-2 right-2 p-1.5 rounded bg-black/80 hover:bg-black text-[#00F5B8] text-xs font-semibold flex items-center gap-1 border border-[#00F5B8]/30 shadow"
-                          >
-                            <ZoomIn className="w-3.5 h-3.5" />
-                            <span className="text-[10px]">Inspect</span>
-                          </button>
+                    {receiptUrl && phonepeUrl ? (
+                      <div className="grid grid-cols-2 gap-2">
+                        <div className="relative rounded-lg bg-[#0B1518] p-1.5 border border-[#00F5B8]/20">
+                          <div className="text-[10px] font-mono text-[#00F5B8] font-bold mb-1 text-center">
+                            1. College Receipt
+                          </div>
+                          <div className="relative h-32 group/img flex items-center justify-center overflow-hidden rounded">
+                            <img
+                              src={receiptUrl}
+                              alt="College Payment Receipt"
+                              className="w-full h-full object-contain cursor-pointer transition-transform group-hover/img:scale-[1.03]"
+                              onClick={() => {
+                                setLightboxImageUrl(receiptUrl);
+                                setLightboxTitle(`${reg.full_name} (${reg.reference_id}) — College Receipt`);
+                              }}
+                            />
+                          </div>
                         </div>
-                      ) : reg.screenshot_path ? (
-                        <div className="space-y-2 py-4">
-                          <FileCheck className="w-8 h-8 text-[#00F5B8] mx-auto animate-pulse" />
-                          <span className="text-xs font-mono font-medium text-[#F0FDF9] block truncate max-w-[200px]">
-                            {reg.screenshot_path}
+
+                        <div className="relative rounded-lg bg-[#0B1518] p-1.5 border border-[#00F5B8]/20">
+                          <div className="text-[10px] font-mono text-[#00F5B8] font-bold mb-1 text-center">
+                            2. PhonePe / UPI
+                          </div>
+                          <div className="relative h-32 group/img flex items-center justify-center overflow-hidden rounded">
+                            <img
+                              src={phonepeUrl}
+                              alt="PhonePe Payment Screenshot"
+                              className="w-full h-full object-contain cursor-pointer transition-transform group-hover/img:scale-[1.03]"
+                              onClick={() => {
+                                setLightboxImageUrl(phonepeUrl);
+                                setLightboxTitle(`${reg.full_name} (${reg.reference_id}) — PhonePe Screenshot`);
+                              }}
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="relative rounded-lg bg-[#0B1518] p-2 text-center border border-[#00F5B8]/20 flex flex-col items-center justify-center min-h-[160px] overflow-hidden">
+                        {phonepeUrl ? (
+                          <div className="relative w-full h-44 group/img flex items-center justify-center">
+                            <img
+                              src={phonepeUrl}
+                              alt="Payment Proof"
+                              className="w-full h-full object-contain rounded cursor-pointer transition-transform group-hover/img:scale-[1.02]"
+                              onClick={() => {
+                                setLightboxImageUrl(phonepeUrl);
+                                setLightboxTitle(`${reg.full_name} (${reg.reference_id})`);
+                              }}
+                            />
+                            <button
+                              onClick={() => {
+                                setLightboxImageUrl(phonepeUrl);
+                                setLightboxTitle(`${reg.full_name} (${reg.reference_id})`);
+                              }}
+                              className="absolute bottom-2 right-2 p-1.5 rounded bg-black/80 hover:bg-black text-[#00F5B8] text-xs font-semibold flex items-center gap-1 border border-[#00F5B8]/30 shadow"
+                            >
+                              <ZoomIn className="w-3.5 h-3.5" />
+                              <span className="text-[10px]">Inspect</span>
+                            </button>
+                          </div>
+                        ) : reg.screenshot_path ? (
+                          <div className="space-y-2 py-4">
+                            <FileCheck className="w-8 h-8 text-[#00F5B8] mx-auto animate-pulse" />
+                            <span className="text-xs font-mono font-medium text-[#F0FDF9] block truncate max-w-[200px]">
+                              {reg.screenshot_path}
+                            </span>
+                            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#00F5B8] bg-[#00F5B8]/10 px-2.5 py-0.5 rounded-md border border-[#00F5B8]/25">
+                              <Eye className="w-3 h-3" />
+                              <span>Private object (loading URL...)</span>
+                            </span>
+                          </div>
+                        ) : (
+                          <div className="py-6 text-center space-y-2">
+                            <span className="text-xs text-[#64748B] italic block">No proof attached yet</span>
+                            <button
+                              onClick={() => setCameraTargetReg(reg)}
+                              className="inline-flex items-center gap-1.5 text-xs text-[#00F5B8] hover:underline bg-[#00F5B8]/10 px-3 py-1 rounded-md border border-[#00F5B8]/25"
+                            >
+                              <Camera className="w-3.5 h-3.5" />
+                              <span>Take Desk Camera Photo</span>
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Automated Proof Matching Engine Evidence */}
+                    {(matchReport || (receiptUrl && phonepeUrl)) && (
+                      <div className="rounded-lg bg-[#0B1518] border border-[#00F5B8]/25 p-3 space-y-2 text-[11px]">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-bold text-[#F0FDF9] flex items-center gap-1.5">
+                            <Sparkles className="w-3.5 h-3.5 text-[#00F5B8]" />
+                            <span>Proof Match Engine</span>
                           </span>
-                          <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#00F5B8] bg-[#00F5B8]/10 px-2.5 py-0.5 rounded-md border border-[#00F5B8]/25">
-                            <Eye className="w-3 h-3" />
-                            <span>Private object (loading URL...)</span>
-                          </span>
+                          {matchReport ? (
+                            <span
+                              className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded-full border ${
+                                matchReport.verdict === 'VERIFIED_MATCH'
+                                  ? 'bg-[#00F5B8]/15 text-[#00F5B8] border-[#00F5B8]/40'
+                                  : matchReport.verdict === 'MISMATCH'
+                                  ? 'bg-[#AB252C]/20 text-[#F87171] border-[#AB252C]/40'
+                                  : 'bg-[#F59E0B]/15 text-[#FCD34D] border-[#F59E0B]/40'
+                              }`}
+                            >
+                              {matchReport.score}% · {matchReport.verdict.replace('_', ' ')}
+                            </span>
+                          ) : (
+                            <button
+                              onClick={handleReRunMatch}
+                              disabled={matchingRegId === reg.id}
+                              className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-[#00F5B8]/15 text-[#00F5B8] border border-[#00F5B8]/30 hover:bg-[#00F5B8]/25"
+                            >
+                              {matchingRegId === reg.id ? 'Matching...' : 'Run Match Engine'}
+                            </button>
+                          )}
                         </div>
-                      ) : (
-                        <div className="py-6 text-center space-y-2">
-                          <span className="text-xs text-[#64748B] italic block">No proof attached yet</span>
-                          <button
-                            onClick={() => setCameraTargetReg(reg)}
-                            className="inline-flex items-center gap-1.5 text-xs text-[#00F5B8] hover:underline bg-[#00F5B8]/10 px-3 py-1 rounded-md border border-[#00F5B8]/25"
-                          >
-                            <Camera className="w-3.5 h-3.5" />
-                            <span>Take Desk Camera Photo</span>
-                          </button>
-                        </div>
-                      )}
-                    </div>
+
+                        {matchReport && (
+                          <div className="space-y-1 pt-1 border-t border-white/5">
+                            {matchReport.checks.map((chk) => (
+                              <div key={chk.id} className="flex items-start justify-between gap-2 text-[10px]">
+                                <span className="flex items-center gap-1.5 text-[#94A3B8]">
+                                  <span
+                                    className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${
+                                      chk.status === 'pass'
+                                        ? 'bg-[#00F5B8]'
+                                        : chk.status === 'fail'
+                                        ? 'bg-[#F87171]'
+                                        : 'bg-[#F59E0B]'
+                                    }`}
+                                  />
+                                  <span>{chk.label}</span>
+                                </span>
+                                <span className="font-mono text-[#F0FDF9] truncate max-w-[130px]" title={chk.evidence}>
+                                  {chk.receiptValue && chk.phonepeValue
+                                    ? `${chk.receiptValue} / ${chk.phonepeValue}`
+                                    : chk.status.toUpperCase()}
+                                </span>
+                              </div>
+                            ))}
+                            {receiptUrl && phonepeUrl && (
+                              <button
+                                onClick={handleReRunMatch}
+                                disabled={matchingRegId === reg.id}
+                                className="text-[10px] text-[#00F5B8] hover:underline pt-1 inline-block"
+                              >
+                                {matchingRegId === reg.id ? 'Re-analyzing...' : '↻ Re-run Proof Match'}
+                              </button>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    )}
 
                     {/* Booking Details */}
                     <div className="space-y-1.5 text-xs">
@@ -503,9 +671,9 @@ export const AdminScreenshotReviewPage: React.FC = () => {
                         </div>
                       )}
 
-                      {reg.admin_note && (
+                      {cleanNote && (
                         <div className="p-2 rounded-lg bg-[#132A2F] border border-[#00F5B8]/20 text-[#00F5B8] mt-2 text-[11px] truncate">
-                          <strong>Note:</strong> {reg.admin_note}
+                          <strong>Note:</strong> {cleanNote}
                         </div>
                       )}
                     </div>

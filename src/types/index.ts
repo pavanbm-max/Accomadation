@@ -18,7 +18,7 @@ export type LogicalVerificationStatus =
   | 'REJECTED';
 
 export type ImageUploadSource = 'student' | 'admin' | 'staff';
-export type ImageType = 'payment_proof' | 'profile_image' | 'other';
+export type ImageType = 'payment_proof' | 'payment_receipt' | 'phonepe_screenshot' | 'profile_image' | 'other';
 
 export interface MealSelections {
   breakfast: boolean;

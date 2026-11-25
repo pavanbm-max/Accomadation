@@ -1,12 +1,11 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { CheckoutCard } from '../components/CheckoutCard';
-import { ScreenshotUpload } from '../components/ScreenshotUpload';
+import { ScreenshotUpload, DualProofSubmitPayload } from '../components/ScreenshotUpload';
 import { 
   getRegistrationPublic, 
   devSimulatePayment, 
-  uploadScreenshot,
-  sendConfirmationEmail,
+  uploadDualPaymentProofs,
   markPaymentLocally,
   dispatchTeamConfirmationEmails
 } from '../lib/api';
@@ -188,18 +187,9 @@ export const CheckoutPage: React.FC = () => {
     }
   };
 
-  const handleScreenshotSubmit = async (base64Image: string, note: string, metadata?: any) => {
+  const handleDualProofSubmit = async (payload: DualProofSubmitPayload) => {
     if (!registration) return;
-    const res = await uploadScreenshot(registration.scanToken, base64Image, note, {
-      uploadSource: 'student',
-      originalFileSize: metadata?.originalFileSize,
-      compressedFileSize: metadata?.compressedFileSize,
-      compressionPercentage: metadata?.compressionPercentage,
-      imageWidth: metadata?.imageWidth,
-      imageHeight: metadata?.imageHeight,
-      imageFormat: metadata?.imageFormat,
-      sha256Hash: metadata?.sha256Hash,
-    });
+    const res = await uploadDualPaymentProofs(registration.scanToken, payload);
     toastSuccess(res.message);
     setShowScreenshotModal(false);
     await fetchDetails(true);
@@ -299,9 +289,10 @@ export const CheckoutPage: React.FC = () => {
           <ScreenshotUpload
             scanToken={registration.scanToken}
             referenceId={registration.referenceId}
+            expectedAmount={registration.amount}
             onClose={() => setShowScreenshotModal(false)}
             onUploadSuccess={() => fetchDetails(true)}
-            onSubmit={handleScreenshotSubmit}
+            onSubmitDual={handleDualProofSubmit}
           />
         )}
       </div>

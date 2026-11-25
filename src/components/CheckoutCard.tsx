@@ -425,7 +425,7 @@ export const CheckoutCard: React.FC<CheckoutCardProps> = ({
                 className="btn-secondary w-full py-3 px-6 font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 border border-[#00F5B8]/30 text-[#00F5B8] hover:bg-[#00F5B8]/10 hover:shadow-[0_0_16px_rgba(0,245,184,0.2)] hover:-translate-y-0.5 active:translate-y-0 rounded-xl transition-all duration-200 group"
               >
                 <Upload className="w-4 h-4 transition-transform duration-200 group-hover:scale-110" />
-                <span>Upload Payment Receipt / Proof</span>
+                <span>Upload Receipt &amp; PhonePe Proof</span>
                 <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1" />
               </button>
             </motion.div>
