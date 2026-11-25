@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { OrderSummary } from '../components/OrderSummary';
 import { TiltCard } from '../components/TiltCard';
+import { Modal } from '../components/Modal';
 import { calculateNights } from '../lib/formatters';
 import { 
   getPublicSettings, 
@@ -118,6 +119,7 @@ export const RegisterPage: React.FC = () => {
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [duplicatePaidError, setDuplicatePaidError] = useState<string | null>(null);
+  const [showDuplicateModal, setShowDuplicateModal] = useState(false);
 
   // Unpaid pending registration banner
   const [unpaidPending, setUnpaidPending] = useState<{
@@ -247,7 +249,12 @@ export const RegisterPage: React.FC = () => {
         }
       } catch (err: any) {
         console.error('Team registration error:', err);
-        toastError(err.message || 'Failed to submit team registration.');
+        if (err.message && (err.message.includes('already exists') || err.message.includes('confirmed accommodation'))) {
+          setDuplicatePaidError(err.message);
+          setShowDuplicateModal(true);
+        } else {
+          toastError(err.message || 'Failed to submit team registration.');
+        }
       } finally {
         setIsSubmitting(false);
       }
@@ -279,6 +286,7 @@ export const RegisterPage: React.FC = () => {
       console.error('Registration submission error:', err);
       if (err.message && (err.message.includes('already exists') || err.message.includes('confirmed accommodation'))) {
         setDuplicatePaidError(err.message);
+        setShowDuplicateModal(true);
       } else {
         toastError(err.message || 'Failed to initiate registration.');
       }
@@ -421,19 +429,7 @@ export const RegisterPage: React.FC = () => {
           )}
         </AnimatePresence>
 
-        {/* PAID DUPLICATE BANNER (Friendly already registered message) */}
-        {duplicatePaidError && (
-          <div className="p-5 rounded-xl bg-[#00F5B8]/10 border border-[#00F5B8]/30 shadow-[0_4px_20px_rgba(0,0,0,0.35)] flex items-start gap-3.5">
-            <CheckCircle2 className="w-5 h-5 text-[#00F5B8] flex-shrink-0 mt-0.5" />
-            <div className="text-sm text-[#00F5B8]">
-              <span className="font-semibold text-[#F0FDF9]">Already registered &amp; confirmed:</span>
-              <p className="mt-1 text-[#00F5B8]">{duplicatePaidError}</p>
-              <p className="text-xs text-[#9FB9C1] mt-2">
-                Need to retrieve your digital check-in QR code? Contact desk staff or check your confirmation email.
-              </p>
-            </div>
-          </div>
-        )}
+        {/* PAID DUPLICATE – Now handled by Modal below */}
 
         {/* REGISTRATION FORM CARD WITH ELEGANT INSTITUTIONAL WATERMARK */}
         <TiltCard className="p-4 sm:p-8 md:p-10 relative overflow-hidden">
@@ -1101,6 +1097,64 @@ export const RegisterPage: React.FC = () => {
           </div>
         </footer>
       </div>
+
+      {/* ALREADY REGISTERED POPUP MODAL */}
+      <Modal
+        isOpen={showDuplicateModal}
+        onClose={() => { setShowDuplicateModal(false); setDuplicatePaidError(null); }}
+        title="Already Registered & Confirmed"
+        maxWidth="sm"
+      >
+        <div className="text-center space-y-4">
+          <div className="w-14 h-14 rounded-full bg-[#00F5B8]/15 border border-[#00F5B8]/30 flex items-center justify-center mx-auto">
+            <CheckCircle2 className="w-7 h-7 text-[#00F5B8]" />
+          </div>
+          <div>
+            <p className="text-sm text-[#9FB9C1] leading-relaxed">
+              A confirmed accommodation registration already exists for this phone or email.
+            </p>
+            {(() => {
+              const duplicateRefId = duplicatePaidError?.match(/\(HST-[^)]+\)/)?.[0]?.replace(/[()]/g, '') || null;
+              return duplicateRefId ? (
+                <>
+                  <div className="mt-3 p-3 rounded-lg bg-[#00F5B8]/10 border border-[#00F5B8]/30">
+                    <span className="text-xs text-[#9FB9C1]">Your Reference ID</span>
+                    <div className="font-mono text-lg font-bold text-[#00F5B8] mt-0.5">{duplicateRefId}</div>
+                  </div>
+                  <div className="space-y-2 pt-4">
+                    <a
+                      href={`/confirmation/${duplicateRefId}`}
+                      className="btn-primary w-full py-3 flex items-center justify-center gap-2 text-sm font-bold rounded-lg"
+                    >
+                      <ShieldCheck className="w-4 h-4" />
+                      <span>View My Check-in Pass</span>
+                      <ArrowRight className="w-4 h-4" />
+                    </a>
+                    <button
+                      onClick={() => { setShowDuplicateModal(false); setDuplicatePaidError(null); }}
+                      className="text-xs text-[#9FB9C1] hover:text-[#00F5B8] transition-colors w-full text-center py-2"
+                    >
+                      Register someone else →
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <div className="space-y-2 pt-4">
+                  <p className="text-xs text-[#9FB9C1]">
+                    Need to retrieve your digital check-in QR code? Contact desk staff or check your confirmation email.
+                  </p>
+                  <button
+                    onClick={() => { setShowDuplicateModal(false); setDuplicatePaidError(null); }}
+                    className="btn-primary w-full py-3 flex items-center justify-center gap-2 text-sm font-bold rounded-lg mt-2"
+                  >
+                    <span>OK, Got It</span>
+                  </button>
+                </div>
+              );
+            })()}
+          </div>
+        </div>
+      </Modal>
     </div>
   );
 };
