@@ -105,11 +105,8 @@ export const ConfirmationPage: React.FC = () => {
         // If unpaid and pending checkout, redirect to checkout; otherwise show verification status
         if (!data.isPaid && data.paymentStatus !== 'paid' && data.paymentStatus !== 'paid_at_desk') {
           if (data.paymentStatus === 'pending' || data.paymentStatus === 'expired') {
-            const localOverride = typeof window !== 'undefined' ? localStorage.getItem(`payment_override_${scanToken}`) : null;
-            if (!localOverride) {
-              navigate(`/checkout/${scanToken}`, { replace: true });
-              return;
-            }
+            navigate(`/checkout/${scanToken}`, { replace: true });
+            return;
           }
         }
 

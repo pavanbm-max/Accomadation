@@ -102,6 +102,7 @@ export const RegisterPage: React.FC = () => {
   };
 
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [consentAccepted, setConsentAccepted] = useState(false);
   const [duplicatePaidError, setDuplicatePaidError] = useState<string | null>(null);
   const [showDuplicateModal, setShowDuplicateModal] = useState(false);
 
@@ -869,11 +870,25 @@ export const RegisterPage: React.FC = () => {
               paymentsEnabled={settings.payments_enabled}
             />
 
+            {/* DPDP ACT 2023 DATA PRIVACY CONSENT */}
+            <label className="flex items-start gap-3 p-3.5 rounded-xl bg-[#051117]/85 border border-[#00F5B8]/20 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                required
+                checked={consentAccepted}
+                onChange={(e) => setConsentAccepted(e.target.checked)}
+                className="w-4 h-4 mt-0.5 rounded border-[#00F5B8]/40 text-[#00F5B8] focus:ring-[#00F5B8] accent-[#00F5B8] cursor-pointer flex-shrink-0"
+              />
+              <span className="text-xs text-[#9FB9C1] leading-relaxed">
+                I consent to <strong className="text-[#F0FDF9]">GM University &amp; IGNITRON 2K26</strong> collecting my registration details and payment proofs strictly for hostel accommodation allotment, verification, and check-in pass issuance. Uploaded payment proofs are stored privately and purged post-event.
+              </span>
+            </label>
+
             {/* PRIMARY CTA BUTTON (Aqua Pastel fill #5EE5BC, 8px radius) */}
             <div>
               <button
                 type="submit"
-                disabled={isSubmitting || nights <= 0}
+                disabled={isSubmitting || nights <= 0 || !consentAccepted}
                 className="btn-primary w-full h-12 flex items-center justify-center gap-2.5 disabled:opacity-40 disabled:cursor-not-allowed text-base font-bold shadow-[0_0_24px_rgba(0,245,184,0.35)] hover:shadow-[0_0_36px_rgba(0,245,184,0.55)] hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.99] transition-all duration-200 group"
               >
                 <span>

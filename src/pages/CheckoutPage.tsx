@@ -4,10 +4,7 @@ import { CheckoutCard } from '../components/CheckoutCard';
 import { ScreenshotUpload, DualProofSubmitPayload } from '../components/ScreenshotUpload';
 import { 
   getRegistrationPublic, 
-  devSimulatePayment, 
   uploadDualPaymentProofs,
-  markPaymentLocally,
-  dispatchTeamConfirmationEmails
 } from '../lib/api';
 import { useToast } from '../context/ToastContext';
 import type { PublicRegistration } from '../types';
@@ -74,117 +71,11 @@ export const CheckoutPage: React.FC = () => {
     };
   }, [fetchDetails]);
 
-  // Payment trigger (Handles live gateway or dev simulator)
+  // Payment trigger (Opens proof upload after user pays on official college gateway)
   const handlePay = async () => {
     if (!registration) return;
-    setIsProcessing(true);
-
-    try {
-      const isDevSimulation = import.meta.env.VITE_DEV_SIMULATE_PAYMENTS === 'true';
-
-      if (isDevSimulation) {
-        // Test simulation mode
-        await new Promise((resolve) => setTimeout(resolve, 800));
-        const res = await devSimulatePayment(registration.scanToken, 'success');
-
-        markPaymentLocally(registration.scanToken, {
-          status: 'paid',
-          transactionId: res.transactionId,
-          paidAt: new Date().toISOString(),
-        });
-
-        // Mark all teammates locally and dispatch sequentially in background
-        if (typeof window !== 'undefined') {
-          try {
-            const raw = localStorage.getItem(`team_${registration.scanToken}`);
-            if (raw) {
-              const members = JSON.parse(raw);
-              if (Array.isArray(members)) {
-                members.forEach((m) => {
-                  if (m?.scanToken) {
-                    markPaymentLocally(m.scanToken, {
-                      status: 'paid',
-                      transactionId: res.transactionId,
-                      paidAt: new Date().toISOString(),
-                    });
-                  }
-                });
-              }
-            }
-          } catch {}
-        }
-
-        dispatchTeamConfirmationEmails(registration.scanToken, false).catch(() => {});
-
-        toastSuccess('Payment successful! All stay passes generated.');
-        navigate(`/confirmation/${registration.scanToken}`, { replace: true });
-      } else {
-        // Production mode: Check for Razorpay integration
-        const razorpayKey = import.meta.env.VITE_RAZORPAY_KEY_ID;
-        if (razorpayKey && (window as any).Razorpay) {
-          // Live Razorpay popup can be initiated here with create-payment-order
-          toastInfo('Redirecting to secure gateway...');
-        } else {
-          // Guide user to UPI QR transfer and payment screenshot upload
-          setShowScreenshotModal(true);
-          toastInfo('Please complete UPI payment and upload your screenshot for desk review.');
-        }
-      }
-    } catch (err: any) {
-      console.error('Payment error:', err);
-      toastError(err.message || 'Payment initiation failed.');
-    } finally {
-      setIsProcessing(false);
-    }
-  };
-
-  const handleSimulate = async (outcome: 'success' | 'failure' | 'timeout') => {
-    if (!registration) return;
-    setIsProcessing(true);
-
-    try {
-      const res = await devSimulatePayment(registration.scanToken, outcome);
-      toastInfo(`Simulated gateway outcome: ${outcome.toUpperCase()}`);
-
-      if (outcome === 'success' || res.status === 'paid') {
-        markPaymentLocally(registration.scanToken, {
-          status: 'paid',
-          transactionId: res.transactionId,
-          paidAt: new Date().toISOString(),
-        });
-
-        if (typeof window !== 'undefined') {
-          try {
-            const raw = localStorage.getItem(`team_${registration.scanToken}`);
-            if (raw) {
-              const members = JSON.parse(raw);
-              if (Array.isArray(members)) {
-                members.forEach((m) => {
-                  if (m?.scanToken) {
-                    markPaymentLocally(m.scanToken, {
-                      status: 'paid',
-                      transactionId: res.transactionId,
-                      paidAt: new Date().toISOString(),
-                    });
-                  }
-                });
-              }
-            }
-          } catch {}
-        }
-
-        dispatchTeamConfirmationEmails(registration.scanToken, false).catch(() => {});
-
-        toastSuccess('Payment confirmed! Opening stay pass...');
-        navigate(`/confirmation/${registration.scanToken}`, { replace: true });
-      } else {
-        await fetchDetails(true);
-      }
-    } catch (err: any) {
-      toastError(err.message || 'Simulation error.');
-    } finally {
-      setIsProcessing(false);
-    }
+    setShowScreenshotModal(true);
+    toastInfo('Complete payment on the official portal and upload your Receipt & PhonePe screenshot for verification.');
   };
 
   const handleDualProofSubmit = async (payload: DualProofSubmitPayload) => {
@@ -278,11 +169,9 @@ export const CheckoutPage: React.FC = () => {
         <CheckoutCard
           registration={registration}
           onPay={handlePay}
-          onSimulate={handleSimulate}
           onOpenScreenshotUpload={() => setShowScreenshotModal(true)}
           onRefresh={() => fetchDetails(true)}
           isProcessing={isProcessing}
-          simulationEnabled={import.meta.env.VITE_DEV_SIMULATE_PAYMENTS === 'true'}
         />
 
         {showScreenshotModal && (

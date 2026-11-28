@@ -27,6 +27,30 @@ serve(async (req: Request) => {
     }
 
     const supabase = getAdminClient();
+
+    // Require authenticated staff/admin token when forceResend or emailId dispatch is requested
+    if (forceResend || emailId) {
+      const authHeader = req.headers.get('Authorization') || '';
+      const token = authHeader.replace('Bearer ', '').trim();
+      const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
+      if (!token) {
+        return errorResponse('Unauthorized: Staff authentication required for resend.', 401);
+      }
+      if (token !== serviceKey) {
+        const { data: { user }, error: userErr } = await supabase.auth.getUser(token);
+        if (userErr || !user) {
+          return errorResponse('Unauthorized: Valid staff token required.', 401);
+        }
+        const { data: profile } = await supabase
+          .from('profiles')
+          .select('role')
+          .eq('id', user.id)
+          .single();
+        if (!profile || (profile.role !== 'admin' && profile.role !== 'staff')) {
+          return errorResponse('Forbidden: Staff privilege required.', 403);
+        }
+      }
+    }
     let reg: any = null;
     let targetOutboxId = emailId;
 
@@ -102,9 +126,9 @@ serve(async (req: Request) => {
       ? new Date(reg.paid_at).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })
       : new Date().toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
 
-    const paymentMethodText = reg.payment_status === 'paid_at_desk' 
-      ? 'Paid at Desk' 
-      : (reg.payment_method === 'simulated_upi' ? 'UPI (Simulated)' : (reg.payment_method || 'Online UPI'));
+    const paymentMethodText = reg.payment_status === 'paid_at_desk'
+      ? 'Paid at Desk'
+      : (reg.payment_method || 'Online UPI');
 
     const templatePayload = {
       hostelName: 'Ignitron Hostel Accommodation Desk',

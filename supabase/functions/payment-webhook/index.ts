@@ -52,20 +52,14 @@ serve(async (req: Request) => {
     const signature = req.headers.get('x-razorpay-signature');
     const secret = Deno.env.get('RAZORPAY_WEBHOOK_SECRET');
 
-    // Cryptographic signature verification:
-    // If webhook secret is configured, strictly enforce signature match.
-    if (secret) {
-      const isValid = await verifyHmacSha256(rawBody, signature, secret);
-      if (!isValid) {
-        console.warn('Rejected payment webhook: Invalid or missing HMAC signature');
-        return errorResponse('Invalid webhook signature', 400);
-      }
-    } else {
-      const isDev = (Deno.env.get('DEV_SIMULATE_PAYMENTS') || 'false') === 'true';
-      if (!isDev) {
-        return errorResponse('Webhook secret is not configured on the server', 500);
-      }
-      console.warn('DEV MODE: Processing webhook without signature verification');
+    // Cryptographic signature verification (always fail closed in production)
+    if (!secret) {
+      return errorResponse('Webhook secret is not configured on the server', 500);
+    }
+    const isValid = await verifyHmacSha256(rawBody, signature, secret);
+    if (!isValid) {
+      console.warn('Rejected payment webhook: Invalid or missing HMAC signature');
+      return errorResponse('Invalid webhook signature', 400);
     }
 
     const payload = JSON.parse(rawBody || '{}');

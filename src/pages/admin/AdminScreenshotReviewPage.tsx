@@ -4,7 +4,13 @@ import { Modal } from '../../components/Modal';
 import { CameraCaptureModal } from '../../components/CameraCaptureModal';
 import { formatINR, formatDate } from '../../lib/formatters';
 import { getRegistrations, reviewScreenshot, getSignedScreenshotUrl, getRegistrationImages } from '../../lib/api';
-import { extractMatchReportFromNote, runProofMatchingEngine, ProofMatchReport } from '../../lib/proofMatcher';
+import { supabase } from '../../lib/supabase';
+import {
+  extractMatchReportFromNote,
+  extractDualProofPathsFromNote,
+  runProofMatchingEngine,
+  ProofMatchReport,
+} from '../../lib/proofMatcher';
 import { useToast } from '../../context/ToastContext';
 import type { Registration, PaymentStatus, RegistrationImage } from '../../types';
 import { 
@@ -47,6 +53,26 @@ export const AdminScreenshotReviewPage: React.FC = () => {
   const [liveMatchReports, setLiveMatchReports] = useState<Record<string, ProofMatchReport>>({});
   const [matchingRegId, setMatchingRegId] = useState<string | null>(null);
 
+  // Detect SHA-256 hash reuse across different registrations (anti-fraud check)
+  const duplicateHashRegs = useMemo(() => {
+    const hashToRegs: Record<string, Set<string>> = {};
+    for (const [regId, imgs] of Object.entries(regImagesMap)) {
+      for (const img of imgs) {
+        if (img.sha256_hash) {
+          if (!hashToRegs[img.sha256_hash]) hashToRegs[img.sha256_hash] = new Set();
+          hashToRegs[img.sha256_hash].add(regId);
+        }
+      }
+    }
+    const flagged = new Set<string>();
+    for (const regSet of Object.values(hashToRegs)) {
+      if (regSet.size > 1) {
+        regSet.forEach((id) => flagged.add(id));
+      }
+    }
+    return flagged;
+  }, [regImagesMap]);
+
   // Review Modals State
   const [activeReg, setActiveReg] = useState<Registration | null>(null);
   const [showRejectModal, setShowRejectModal] = useState(false);
@@ -73,14 +99,39 @@ export const AdminScreenshotReviewPage: React.FC = () => {
       );
       setAllRegistrations(proofSubmissions);
 
-      // Pre-fetch signed URLs for registrations with screenshots & match reports
+      // Pre-fetch signed URLs for registrations with screenshots, dual proofs & match reports
       const pathsToFetch: string[] = [];
-      for (const r of proofSubmissions) {
-        if (r.screenshot_path) pathsToFetch.push(r.screenshot_path);
-        const { report } = extractMatchReportFromNote(r.admin_note);
-        if (report?.receiptPath) pathsToFetch.push(report.receiptPath);
-        if (report?.phonepePath) pathsToFetch.push(report.phonepePath);
-      }
+      const folderDualPaths: Record<string, { receiptPath?: string; phonepePath?: string }> = {};
+
+      await Promise.all(
+        proofSubmissions.map(async (r) => {
+          if (r.screenshot_path) pathsToFetch.push(r.screenshot_path);
+          const { report } = extractMatchReportFromNote(r.admin_note);
+          const dual = extractDualProofPathsFromNote(r.admin_note);
+
+          if (report?.receiptPath) pathsToFetch.push(report.receiptPath);
+          if (report?.phonepePath) pathsToFetch.push(report.phonepePath);
+          if (dual.receiptPath) pathsToFetch.push(dual.receiptPath);
+          if (dual.phonepePath) pathsToFetch.push(dual.phonepePath);
+
+          // Storage folder listing fallback (recovers dual proofs even if registration_images insert failed)
+          if (!dual.receiptPath && !report?.receiptPath && r.screenshot_path?.includes('student-uploads')) {
+            try {
+              const folder = `payment-proofs/student-uploads/${r.id}`;
+              const { data: files } = await supabase.storage.from('accommodation-assets').list(folder);
+              if (files && files.length > 0) {
+                const receiptFiles = files.filter((f) => f.name.includes('_receipt')).sort((a, b) => b.name.localeCompare(a.name));
+                const phonepeFiles = files.filter((f) => f.name.includes('_phonepe')).sort((a, b) => b.name.localeCompare(a.name));
+                const rPath = receiptFiles[0] ? `${folder}/${receiptFiles[0].name}` : undefined;
+                const pPath = phonepeFiles[0] ? `${folder}/${phonepeFiles[0].name}` : undefined;
+                if (rPath) pathsToFetch.push(rPath);
+                if (pPath) pathsToFetch.push(pPath);
+                folderDualPaths[r.id] = { receiptPath: rPath, phonepePath: pPath };
+              }
+            } catch {}
+          }
+        })
+      );
 
       const uniquePaths = Array.from(new Set(pathsToFetch));
       const [urlEntries, regImgEntries] = await Promise.all([
@@ -125,12 +176,33 @@ export const AdminScreenshotReviewPage: React.FC = () => {
         if (existing) continue;
 
         const imgs = imgsMap[r.id] || [];
-        const rImg = imgs.find((i) => i.image_type === 'payment_receipt');
-        const pImg = imgs.find((i) => i.image_type === 'phonepe_screenshot');
-        const rUrl = rImg?.signedUrl;
-        const pUrl = pImg?.signedUrl || (r.screenshot_path ? urlMap[r.screenshot_path] : undefined);
+        const dual = extractDualProofPathsFromNote(r.admin_note);
+        const folderDual = folderDualPaths[r.id];
+        const rImg = imgs.find((i) => i.image_type === 'payment_receipt' || i.storage_path.includes('_receipt'));
+        const pImg = imgs.find((i) => i.image_type === 'phonepe_screenshot' || i.storage_path.includes('_phonepe'));
+        const rPath = rImg?.storage_path || dual.receiptPath || folderDual?.receiptPath;
+        const pPath = pImg?.storage_path || dual.phonepePath || folderDual?.phonepePath || r.screenshot_path;
+        const rUrl = rImg?.signedUrl || (rPath ? urlMap[rPath] : undefined);
+        const pUrl = pImg?.signedUrl || (pPath ? urlMap[pPath] : undefined);
 
         if (rUrl && pUrl) {
+          // Ensure folder-recovered paths are also cached in liveMatchReports/regImagesMap
+          if (!rImg && rPath && !imgsMap[r.id]?.some((x) => x.storage_path === rPath)) {
+            imgsMap[r.id] = [
+              ...(imgsMap[r.id] || []),
+              {
+                id: `folder-receipt-${r.id}`,
+                registration_id: r.id,
+                storage_bucket: 'accommodation-assets',
+                storage_path: rPath,
+                image_type: 'payment_receipt',
+                upload_source: 'student',
+                created_at: r.created_at,
+                signedUrl: rUrl,
+              },
+            ];
+            setRegImagesMap({ ...imgsMap });
+          }
           runProofMatchingEngine({
             receiptImage: rUrl,
             phonepeImage: pUrl,
@@ -430,17 +502,20 @@ export const AdminScreenshotReviewPage: React.FC = () => {
           {filteredQueue.map((reg) => {
             const sourceInfo = getUploadSourceLabel(reg);
             const { cleanNote, report: storedReport } = extractMatchReportFromNote(reg.admin_note);
+            const dualPaths = extractDualProofPathsFromNote(reg.admin_note);
             const matchReport = liveMatchReports[reg.id] || storedReport;
             const regImgs = regImagesMap[reg.id] || [];
 
-            const receiptImgObj = regImgs.find((i) => i.image_type === 'payment_receipt');
-            const phonepeImgObj = regImgs.find((i) => i.image_type === 'phonepe_screenshot');
+            const receiptImgObj = regImgs.find((i) => i.image_type === 'payment_receipt' || i.storage_path.includes('_receipt'));
+            const phonepeImgObj = regImgs.find((i) => i.image_type === 'phonepe_screenshot' || i.storage_path.includes('_phonepe'));
 
             const receiptUrl =
               receiptImgObj?.signedUrl ||
+              (dualPaths.receiptPath ? signedUrls[dualPaths.receiptPath] : null) ||
               (matchReport?.receiptPath ? signedUrls[matchReport.receiptPath] : null);
             const phonepeUrl =
               phonepeImgObj?.signedUrl ||
+              (dualPaths.phonepePath ? signedUrls[dualPaths.phonepePath] : null) ||
               (matchReport?.phonepePath ? signedUrls[matchReport.phonepePath] : null) ||
               (reg.screenshot_path ? signedUrls[reg.screenshot_path] : null);
 
@@ -699,6 +774,13 @@ export const AdminScreenshotReviewPage: React.FC = () => {
                         </div>
                       )}
 
+                      {duplicateHashRegs.has(reg.id) && (
+                        <div className="p-2.5 rounded-lg bg-[#AB252C]/20 border border-[#AB252C]/40 text-[#F87171] mt-2 text-[11px] flex items-center gap-1.5 font-semibold">
+                          <AlertTriangle className="w-3.5 h-3.5 flex-shrink-0" />
+                          <span>Fraud Alert: This proof image (SHA-256) was also uploaded on another registration!</span>
+                        </div>
+                      )}
+
                       {cleanNote && (
                         <div className="p-2 rounded-lg bg-[#132A2F] border border-[#00F5B8]/20 text-[#00F5B8] mt-2 text-[11px] truncate">
                           <strong>Note:</strong> {cleanNote}
@@ -774,13 +856,16 @@ export const AdminScreenshotReviewPage: React.FC = () => {
 
           {activeReg && (() => {
             const { report: stored } = extractMatchReportFromNote(activeReg.admin_note);
+            const modalDual = extractDualProofPathsFromNote(activeReg.admin_note);
             const modalReport = liveMatchReports[activeReg.id] || stored;
             const regImgs = regImagesMap[activeReg.id] || [];
             const modalReceiptUrl =
-              regImgs.find((i) => i.image_type === 'payment_receipt')?.signedUrl ||
+              regImgs.find((i) => i.image_type === 'payment_receipt' || i.storage_path.includes('_receipt'))?.signedUrl ||
+              (modalDual.receiptPath ? signedUrls[modalDual.receiptPath] : null) ||
               (modalReport?.receiptPath ? signedUrls[modalReport.receiptPath] : null);
             const modalPhonepeUrl =
-              regImgs.find((i) => i.image_type === 'phonepe_screenshot')?.signedUrl ||
+              regImgs.find((i) => i.image_type === 'phonepe_screenshot' || i.storage_path.includes('_phonepe'))?.signedUrl ||
+              (modalDual.phonepePath ? signedUrls[modalDual.phonepePath] : null) ||
               (modalReport?.phonepePath ? signedUrls[modalReport.phonepePath] : null) ||
               (activeReg.screenshot_path ? signedUrls[activeReg.screenshot_path] : null);
 

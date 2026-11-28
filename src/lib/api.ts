@@ -384,19 +384,8 @@ export function markPaymentLocally(
   }
 }
 
-export function getLocalPaymentOverride(tokenOrRef: string): { status: PaymentStatus; transactionId?: string; paidAt?: string } | null {
-  if (typeof window === 'undefined') return null;
-  try {
-    const clean = tokenOrRef.trim();
-    const raw = localStorage.getItem(`payment_override_${clean}`);
-    if (raw) return JSON.parse(raw);
-  } catch {}
-  return null;
-}
-
 export async function getRegistrationPublic(scanTokenOrRef: string): Promise<PublicRegistration> {
   const clean = scanTokenOrRef.trim().replace(/[^a-zA-Z0-9_-]/g, '');
-  const localOverride = getLocalPaymentOverride(clean);
 
   // Helper to parse team info & calculate team total
   const resolveTeamDetails = async (
@@ -502,16 +491,8 @@ export async function getRegistrationPublic(scanTokenOrRef: string): Promise<Pub
     };
   };
 
-  // Helper to apply local payment override if available
+  // Strictly use verified server/database payment state (no client-side overrides in production)
   const applyPaymentOverride = (baseStatus: PaymentStatus, baseIsPaid: boolean, baseTxn?: string | null, basePaidAt?: string | null) => {
-    if (localOverride?.status === 'paid' || localOverride?.status === 'paid_at_desk') {
-      return {
-        paymentStatus: localOverride.status,
-        isPaid: true,
-        transactionId: localOverride.transactionId || baseTxn || `SIM_PAY_${Date.now()}`,
-        paidAt: localOverride.paidAt || basePaidAt || new Date().toISOString(),
-      };
-    }
     return {
       paymentStatus: baseStatus,
       isPaid: baseIsPaid,
@@ -559,7 +540,7 @@ export async function getRegistrationPublic(scanTokenOrRef: string): Promise<Pub
         flatFee: rpcData.flat_fee,
         amount: Math.max(Number(rpcData.amount || 0), Number(team.finalAmount || 0)),
         paymentStatus: payState.paymentStatus,
-        paymentMethod: rpcData.payment_method || (payState.isPaid ? 'simulated_upi' : null),
+        paymentMethod: rpcData.payment_method || null,
         transactionId: payState.transactionId,
         paidAt: payState.paidAt,
         createdAt: rpcData.created_at,
@@ -672,7 +653,7 @@ export async function getRegistrationPublic(scanTokenOrRef: string): Promise<Pub
     flatFee: reg.flat_fee,
     amount: team.finalAmount,
     paymentStatus: payState.paymentStatus,
-    paymentMethod: reg.payment_method || (payState.isPaid ? 'simulated_upi' : null),
+    paymentMethod: reg.payment_method || null,
     transactionId: payState.transactionId,
     paidAt: payState.paidAt,
     createdAt: reg.created_at,
@@ -845,121 +826,6 @@ export async function settleAndEmailTeamBatch(
   }
 
   return { success: true, settledCount, emailsDispatched };
-}
-
-export async function devSimulatePayment(
-  scanToken: string,
-  outcome: 'success' | 'failure' | 'timeout'
-): Promise<{ success: boolean; status: PaymentStatus; transactionId?: string; referenceId?: string }> {
-  const clean = scanToken.trim();
-  const txnId = outcome === 'success' ? `SIM_PAY_${Date.now()}` : `SIM_FAIL_${Date.now()}`;
-  const paidAt = new Date().toISOString();
-
-  if (outcome === 'success') {
-    // 1. Instantly record locally so UI navigation will never get stuck or bounced back
-    markPaymentLocally(clean, { status: 'paid', transactionId: txnId, paidAt });
-
-    // 2. Settle entire team in remote DB atomically via RPC settle_team_payment
-    let teamMembersFromRpc: any[] = [];
-    try {
-      const { data: settleRes, error: settleErr } = await supabase.rpc('settle_team_payment', {
-        p_scan_token: clean,
-        p_transaction_id: txnId,
-        p_payment_method: 'simulated_upi',
-      });
-      if (!settleErr && settleRes?.success) {
-        console.log('settle_team_payment RPC succeeded:', settleRes);
-        if (Array.isArray(settleRes.members)) {
-          teamMembersFromRpc = settleRes.members;
-          settleRes.members.forEach((m: any) => {
-            if (m.scanToken || m.scan_token) {
-              const token = m.scanToken || m.scan_token;
-              markPaymentLocally(token, { status: 'paid', transactionId: txnId, paidAt });
-            }
-          });
-        }
-      }
-    } catch (e) {
-      console.warn('settle_team_payment RPC notice:', e);
-    }
-
-    // 3. Settle all teammates in local storage
-    if (typeof window !== 'undefined') {
-      try {
-        const raw = localStorage.getItem(`team_${clean}`);
-        if (raw) {
-          const members = JSON.parse(raw);
-          if (Array.isArray(members)) {
-            for (const m of members) {
-              if (m?.scanToken) {
-                markPaymentLocally(m.scanToken, { status: 'paid', transactionId: txnId, paidAt });
-              }
-            }
-          }
-        }
-      } catch {}
-    }
-
-    // 4. Invoke dev-simulate-payment Edge Function to trigger email dispatch
-    try {
-      const { data: edgeRes, error: edgeErr } = await supabase.functions.invoke('dev-simulate-payment', {
-        body: { scanToken: clean, outcome },
-      });
-      if (!edgeErr && edgeRes?.success) {
-        console.log('Edge function dev-simulate-payment succeeded:', edgeRes);
-      }
-    } catch (e) {
-      console.warn('Edge function dev-simulate-payment notice:', e);
-    }
-
-    // 5. Look up reference ID
-    let refId: string | undefined;
-    try {
-      const { data: reg } = await supabase.rpc('get_public_registration', { p_scan_token: clean });
-      refId = reg?.referenceId || reg?.reference_id;
-    } catch {}
-
-    return {
-      success: true,
-      status: 'paid',
-      transactionId: txnId,
-      referenceId: refId,
-    };
-  } else if (outcome === 'failure') {
-    if (typeof window !== 'undefined') {
-      localStorage.removeItem(`payment_override_${clean}`);
-    }
-    try {
-      await supabase.functions.invoke('dev-simulate-payment', {
-        body: { scanToken: clean, outcome },
-      });
-    } catch {}
-    try {
-      await supabase.rpc('dev_simulate_payment', {
-        p_scan_token: clean,
-        p_outcome: outcome,
-      });
-    } catch {}
-
-    return { success: true, status: 'failed', transactionId: txnId };
-  } else {
-    if (typeof window !== 'undefined') {
-      localStorage.removeItem(`payment_override_${clean}`);
-    }
-    try {
-      await supabase.functions.invoke('dev-simulate-payment', {
-        body: { scanToken: clean, outcome },
-      });
-    } catch {}
-    try {
-      await supabase.rpc('dev_simulate_payment', {
-        p_scan_token: clean,
-        p_outcome: outcome,
-      });
-    } catch {}
-
-    return { success: true, status: 'expired' };
-  }
 }
 
 export interface UploadScreenshotOptions {
@@ -1167,7 +1033,7 @@ async function uploadSingleProofToStorage(
   }
 
   try {
-    await supabase.from('registration_images').insert({
+    const { error: imgInsertErr } = await supabase.from('registration_images').insert({
       registration_id: regId,
       storage_bucket: bucketUsed,
       storage_path: finalPath,
@@ -1181,6 +1047,23 @@ async function uploadSingleProofToStorage(
       image_height: metadata?.imageHeight || null,
       sha256_hash: metadata?.sha256Hash || null,
     });
+    if (imgInsertErr) {
+      // Fallback if DB has a strict CHECK constraint on image_type
+      await supabase.from('registration_images').insert({
+        registration_id: regId,
+        storage_bucket: bucketUsed,
+        storage_path: finalPath,
+        image_type: 'payment_proof',
+        upload_source: 'student',
+        original_file_size: metadata?.originalFileSize || byteArray.length,
+        compressed_file_size: metadata?.compressedFileSize || byteArray.length,
+        compression_percentage: metadata?.compressionPercentage || 0,
+        image_format: mimeType,
+        image_width: metadata?.imageWidth || null,
+        image_height: metadata?.imageHeight || null,
+        sha256_hash: metadata?.sha256Hash || null,
+      });
+    }
   } catch (imgErr) {
     console.warn('Note on registration_images insertion:', imgErr);
   }
@@ -1199,13 +1082,12 @@ export async function uploadDualPaymentProofs(
   message: string;
 }> {
   const clean = scanToken.trim();
-  const { data: reg, error: fetchErr } = await supabase
-    .from('registrations')
-    .select('id, reference_id, scan_token')
-    .or(`scan_token.eq.${clean},reference_id.eq.${clean}`)
-    .single();
+  const { data: regRpc, error: fetchErr } = await supabase.rpc('get_public_registration', {
+    p_scan_token: clean,
+  });
 
-  if (fetchErr || !reg) throw new Error('Registration not found');
+  if (fetchErr || !regRpc || !regRpc.id) throw new Error('Registration not found');
+  const reg = { id: regRpc.id as string, reference_id: regRpc.reference_id as string, scan_token: regRpc.scan_token as string };
 
   const [receiptRes, phonepeRes] = await Promise.all([
     uploadSingleProofToStorage(
@@ -1224,10 +1106,16 @@ export async function uploadDualPaymentProofs(
     ),
   ]);
 
-  const { attachMatchReportToNote } = await import('./proofMatcher');
+  const { attachMatchReportToNote, attachDualProofPathsToNote } = await import('./proofMatcher');
   let finalAdminNote = payload.userNote?.trim()
     ? `[STUDENT] ${payload.userNote.trim()}`
     : '[STUDENT] Dual proof submitted (Receipt + PhonePe Screenshot)';
+
+  finalAdminNote = attachDualProofPathsToNote(
+    finalAdminNote,
+    receiptRes.filePath,
+    phonepeRes.filePath
+  );
 
   if (payload.matchReport) {
     const reportWithPaths = {
@@ -1240,25 +1128,16 @@ export async function uploadDualPaymentProofs(
 
   const resolvedTxnId =
     payload.claimedTxnId?.trim() ||
-    payload.matchReport?.matchedTxnId ||
-    undefined;
+    null;
 
-  const updateData: Record<string, any> = {
-    payment_status: 'under_review',
-    screenshot_path: phonepeRes.filePath,
-    admin_note: finalAdminNote,
-    screenshot_review_reason: null,
-  };
-  if (resolvedTxnId) {
-    updateData.transaction_id = resolvedTxnId;
-  }
+  const { error: rpcUpdateErr } = await supabase.rpc('submit_dual_payment_proofs', {
+    p_scan_token: reg.scan_token,
+    p_screenshot_path: phonepeRes.filePath,
+    p_admin_note: finalAdminNote,
+    p_transaction_id: resolvedTxnId,
+  });
 
-  const { error: updateErr } = await supabase
-    .from('registrations')
-    .update(updateData)
-    .eq('id', reg.id);
-
-  if (updateErr) throw new Error(updateErr.message);
+  if (rpcUpdateErr) throw new Error(rpcUpdateErr.message);
 
   return {
     success: true,

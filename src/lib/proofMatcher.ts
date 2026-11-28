@@ -434,6 +434,27 @@ export async function runProofMatchingEngine(params: {
 }
 
 const MATCH_PREFIX = '[MATCH_REPORT_JSON:';
+const DUAL_PROOFS_REGEX = /\[DUAL_PROOFS:receipt=([^|\]]+)\|phonepe=([^\]]+)\]/;
+
+export function attachDualProofPathsToNote(
+  note: string,
+  receiptPath: string,
+  phonepePath: string
+): string {
+  const clean = note.replace(DUAL_PROOFS_REGEX, '').trim();
+  const tag = `[DUAL_PROOFS:receipt=${receiptPath}|phonepe=${phonepePath}]`;
+  return clean ? `${clean}\n${tag}` : tag;
+}
+
+export function extractDualProofPathsFromNote(adminNote?: string | null): {
+  receiptPath: string | null;
+  phonepePath: string | null;
+} {
+  if (!adminNote) return { receiptPath: null, phonepePath: null };
+  const match = adminNote.match(DUAL_PROOFS_REGEX);
+  if (!match) return { receiptPath: null, phonepePath: null };
+  return { receiptPath: match[1].trim(), phonepePath: match[2].trim() };
+}
 
 export function attachMatchReportToNote(userNote: string, report: ProofMatchReport): string {
   const compactReport: ProofMatchReport = {
@@ -457,18 +478,19 @@ export function extractMatchReportFromNote(adminNote?: string | null): {
   report: ProofMatchReport | null;
 } {
   if (!adminNote) return { cleanNote: '', report: null };
-  const idx = adminNote.indexOf(MATCH_PREFIX);
-  if (idx === -1) return { cleanNote: adminNote, report: null };
+  const withoutDual = adminNote.replace(DUAL_PROOFS_REGEX, '').trim();
+  const idx = withoutDual.indexOf(MATCH_PREFIX);
+  if (idx === -1) return { cleanNote: withoutDual, report: null };
 
-  const before = adminNote.slice(0, idx).trim();
+  const before = withoutDual.slice(0, idx).trim();
   const jsonStart = idx + MATCH_PREFIX.length;
-  const jsonEnd = adminNote.lastIndexOf(']');
-  if (jsonEnd <= jsonStart) return { cleanNote: adminNote, report: null };
+  const jsonEnd = withoutDual.lastIndexOf(']');
+  if (jsonEnd <= jsonStart) return { cleanNote: withoutDual, report: null };
 
   try {
-    const parsed = JSON.parse(adminNote.slice(jsonStart, jsonEnd)) as ProofMatchReport;
+    const parsed = JSON.parse(withoutDual.slice(jsonStart, jsonEnd)) as ProofMatchReport;
     return { cleanNote: before, report: parsed };
   } catch {
-    return { cleanNote: before || adminNote, report: null };
+    return { cleanNote: before || withoutDual, report: null };
   }
 }

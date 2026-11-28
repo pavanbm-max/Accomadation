@@ -25,21 +25,17 @@ import {
 interface CheckoutCardProps {
   registration: PublicRegistration;
   onPay: () => Promise<void>;
-  onSimulate: (outcome: 'success' | 'failure' | 'timeout') => Promise<void>;
   onOpenScreenshotUpload: () => void;
   onRefresh: () => Promise<void>;
   isProcessing: boolean;
-  simulationEnabled?: boolean;
 }
 
 export const CheckoutCard: React.FC<CheckoutCardProps> = ({
   registration,
   onPay,
-  onSimulate,
   onOpenScreenshotUpload,
   onRefresh,
   isProcessing,
-  simulationEnabled = true,
 }) => {
   const [secondsRemaining, setSecondsRemaining] = useState<number>(0);
   const totalDuration = 30 * 60; // 30 minutes in seconds
@@ -454,43 +450,6 @@ export const CheckoutCard: React.FC<CheckoutCardProps> = ({
           <a href="mailto:pavan.b.m1598@gmail.com" className="hover:text-[#00F5B8] transition-colors truncate">pavan.b.m1598@gmail.com</a>
         </div>
       </div>
-
-      {/* TEST MODE PANEL (DEV ONLY) */}
-      {simulationEnabled && !isPaid && (
-        <div className="mt-6 pt-4 border-t border-dashed border-[#00F5B8]/20 bg-[#040E12]/80 -mx-6 -mb-6 p-6">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-xs font-medium text-[#F0FDF9]">
-              ⚡ Test mode gateway simulator (dev only)
-            </span>
-            <span className="text-[10px] font-mono bg-[#061419] text-[#00F5B8] border border-[#00F5B8]/30 px-2 py-0.5 rounded-md font-medium">
-              DEV_SIMULATE_PAYMENTS
-            </span>
-          </div>
-          <p className="text-xs text-[#9FB9C1] mb-3">
-            Test server-side payment state transitions without connecting external Razorpay keys:
-          </p>
-          <div className="grid grid-cols-3 gap-2">
-            <button
-              onClick={() => onSimulate('success')}
-              className="py-2.5 px-2 bg-gradient-to-r from-[#00F5B8] to-[#00C49F] hover:from-[#38FFC8] hover:to-[#00E5B3] text-[#021713] rounded-lg text-xs font-bold shadow-[0_0_12px_rgba(0,245,184,0.25)] hover:shadow-[0_0_20px_rgba(0,245,184,0.4)] hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98] transition-all duration-200"
-            >
-              Simulate success
-            </button>
-            <button
-              onClick={() => onSimulate('failure')}
-              className="py-2.5 px-2 bg-[#AB252C] hover:bg-[#C9323A] text-white rounded-lg text-xs font-semibold shadow-soft hover:shadow-[0_0_16px_rgba(239,68,68,0.3)] hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98] transition-all duration-200"
-            >
-              Simulate failure
-            </button>
-            <button
-              onClick={() => onSimulate('timeout')}
-              className="py-2.5 px-2 bg-[#061419] hover:bg-[#0B1E26] text-[#F0FDF9] rounded-lg text-xs font-medium shadow-soft hover:border-[#00F5B8]/40 border border-[#00F5B8]/20 hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98] transition-all duration-200"
-            >
-              Simulate timeout
-            </button>
-          </div>
-        </div>
-      )}
     </div>
   );
 };
