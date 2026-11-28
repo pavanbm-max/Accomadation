@@ -191,7 +191,7 @@ export async function runProofMatchingEngine(params: {
   const checks: ProofMatchCheck[] = [];
   let score = 0;
 
-  // 1. Distinct Image Check (20 pts)
+  // 1. Distinct Image Check (15 pts)
   const isSameHash =
     Boolean(receiptHash && phonepeHash && receiptHash === phonepeHash) ||
     receiptImage === phonepeImage;
@@ -206,7 +206,7 @@ export async function runProofMatchingEngine(params: {
       phonepeValue: phonepeHash?.slice(0, 10),
     });
   } else {
-    score += 20;
+    score += 15;
     checks.push({
       id: 'distinct_files',
       label: 'Distinct Proof Files',
@@ -239,7 +239,7 @@ export async function runProofMatchingEngine(params: {
       extractedPhonePe.amounts.includes(expectedAmount))
   ) {
     matchedAmount = expectedAmount;
-    score += 15;
+    score += 12;
     checks.push({
       id: 'amount_match',
       label: 'Payment Amount Match',
@@ -258,18 +258,17 @@ export async function runProofMatchingEngine(params: {
       phonepeValue: `₹${extractedPhonePe.amounts[0]}`,
     });
   } else {
-    score += 10;
     checks.push({
       id: 'amount_match',
       label: 'Payment Amount Match',
       status: 'warn',
-      evidence: 'Amount could not be clearly read from both images. Visual check recommended.',
+      evidence: 'No payment amount could be read from either image.',
       receiptValue: extractedReceipt.amounts.length ? `₹${extractedReceipt.amounts[0]}` : 'Unreadable',
       phonepeValue: extractedPhonePe.amounts.length ? `₹${extractedPhonePe.amounts[0]}` : 'Unreadable',
     });
   }
 
-  // 3. Transaction / UTR ID Cross-Match (30 pts)
+  // 3. Transaction / UTR ID Cross-Match (35 pts)
   const cleanClaimed = claimedTxnId?.trim().toUpperCase();
   const commonTxns = extractedReceipt.txnIds.filter((t) =>
     extractedPhonePe.txnIds.includes(t)
@@ -280,7 +279,7 @@ export async function runProofMatchingEngine(params: {
   let matchedTxnId: string | undefined = commonTxns[0] || cleanClaimed || extractedPhonePe.txnIds[0] || extractedReceipt.txnIds[0];
 
   if (commonTxns.length > 0) {
-    score += 30;
+    score += 35;
     matchedTxnId = commonTxns[0];
     checks.push({
       id: 'txn_cross_match',
@@ -291,7 +290,7 @@ export async function runProofMatchingEngine(params: {
       phonepeValue: commonTxns[0],
     });
   } else if (claimedInReceipt && claimedInPhonePe && cleanClaimed) {
-    score += 30;
+    score += 35;
     matchedTxnId = cleanClaimed;
     checks.push({
       id: 'txn_cross_match',
@@ -312,18 +311,24 @@ export async function runProofMatchingEngine(params: {
       receiptValue: extractedReceipt.txnIds[0] || (claimedInReceipt ? cleanClaimed : 'Not detected'),
       phonepeValue: extractedPhonePe.txnIds[0] || (claimedInPhonePe ? cleanClaimed : 'Not detected'),
     });
-  } else {
+  } else if (extractedPhonePe.txnIds.length > 0 || extractedReceipt.txnIds.length > 0) {
     score += 8;
     checks.push({
       id: 'txn_cross_match',
       label: 'UTR / Transaction ID Cross-Match',
       status: 'warn',
-      evidence:
-        extractedPhonePe.txnIds.length > 0 || extractedReceipt.txnIds.length > 0
-          ? 'Detected separate reference IDs on each proof (portal receipt ID vs UPI UTR). Admin visual confirmation needed.'
-          : 'No clear UTR/Transaction ID extracted automatically.',
+      evidence: 'Detected separate reference IDs on each proof (portal receipt ID vs UPI UTR). Admin visual confirmation needed.',
       receiptValue: extractedReceipt.txnIds[0] || 'Not detected',
       phonepeValue: extractedPhonePe.txnIds[0] || 'Not detected',
+    });
+  } else {
+    checks.push({
+      id: 'txn_cross_match',
+      label: 'UTR / Transaction ID Cross-Match',
+      status: 'warn',
+      evidence: 'No UTR or Transaction ID detected in either image.',
+      receiptValue: 'Not detected',
+      phonepeValue: 'Not detected',
     });
   }
 
@@ -342,12 +347,11 @@ export async function runProofMatchingEngine(params: {
       phonepeValue: commonDates[0],
     });
   } else {
-    score += 5;
     checks.push({
       id: 'date_match',
       label: 'Payment Date Alignment',
       status: 'warn',
-      evidence: 'Could not confirm identical date format across both proofs via OCR.',
+      evidence: 'Could not confirm identical payment date across both proofs via OCR.',
       receiptValue: extractedReceipt.dates[0] || 'Not detected',
       phonepeValue: extractedPhonePe.dates[0] || 'Not detected',
     });
@@ -367,27 +371,44 @@ export async function runProofMatchingEngine(params: {
       receiptValue: extractedReceipt.keywords.slice(0, 3).join(', '),
       phonepeValue: extractedPhonePe.keywords.slice(0, 3).join(', '),
     });
-  } else {
-    score += hasReceiptKeywords || hasPhonePeKeywords ? 5 : 0;
+  } else if (hasReceiptKeywords || hasPhonePeKeywords) {
+    score += 4;
     checks.push({
       id: 'source_authenticity',
       label: 'Document Type Verification',
       status: 'warn',
-      evidence: 'Partial document markers detected. Verify that Proof 1 is the college receipt and Proof 2 is the PhonePe/UPI screenshot.',
+      evidence: 'Only one document shows payment/receipt keywords. Verify both uploaded images are valid payment proofs.',
       receiptValue: extractedReceipt.keywords.slice(0, 3).join(', ') || 'None detected',
       phonepeValue: extractedPhonePe.keywords.slice(0, 3).join(', ') || 'None detected',
+    });
+  } else {
+    checks.push({
+      id: 'source_authenticity',
+      label: 'Document Type Verification',
+      status: 'fail',
+      evidence: 'Neither image contains recognizable payment receipt or PhonePe/UPI keywords.',
+      receiptValue: 'None detected',
+      phonepeValue: 'None detected',
     });
   }
 
   const finalScore = Math.min(100, Math.max(0, score));
   const hasCriticalFail = checks.some((c) => c.status === 'fail');
+  const hasAnyPaymentSignal =
+    commonAmounts.length > 0 ||
+    commonTxns.length > 0 ||
+    extractedReceipt.txnIds.length > 0 ||
+    extractedPhonePe.txnIds.length > 0 ||
+    (hasReceiptKeywords && hasPhonePeKeywords);
 
   let verdict: ProofMatchVerdict = 'MANUAL_REVIEW';
   let summary = '';
 
-  if (hasCriticalFail) {
+  if (hasCriticalFail || !hasAnyPaymentSignal) {
     verdict = 'MISMATCH';
-    summary = 'Discrepancy detected between the College Receipt and PhonePe screenshot. Admin inspection required before approval.';
+    summary = !hasAnyPaymentSignal
+      ? 'No valid payment details (amount, UTR, or receipt/UPI markers) detected. These images may not be valid payment proofs.'
+      : 'Discrepancy detected between the College Receipt and PhonePe screenshot. Admin inspection required before approval.';
   } else if (finalScore >= 75) {
     verdict = 'VERIFIED_MATCH';
     summary = 'High-confidence match between College Payment Receipt and PhonePe/UPI Screenshot.';

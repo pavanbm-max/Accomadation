@@ -692,8 +692,14 @@ export const AdminScreenshotReviewPage: React.FC = () => {
 
                   <button
                     onClick={() => {
+                      const { report: stored } = extractMatchReportFromNote(reg.admin_note);
+                      const activeReport = liveMatchReports[reg.id] || stored;
                       setActiveReg(reg);
-                      setVerifiedTxnId(reg.transaction_id || `UPI_VERIFIED_${Date.now()}`);
+                      setVerifiedTxnId(
+                        activeReport?.matchedTxnId ||
+                          reg.transaction_id ||
+                          `UPI_VERIFIED_${Date.now()}`
+                      );
                       setShowApproveModal(true);
                     }}
                     className="flex-1 py-2 px-3 rounded-lg bg-[#00F5B8] hover:bg-[#48D9AD] text-[#0C1D18] font-bold text-xs shadow-[0_0_16px_rgba(0,245,184,0.25)] flex items-center justify-center gap-1.5 transition-all"
@@ -724,14 +730,106 @@ export const AdminScreenshotReviewPage: React.FC = () => {
         isOpen={showApproveModal}
         onClose={() => setShowApproveModal(false)}
         title="Confirm Payment Verification"
-        description="Marking this registration as CONFIRMED will generate their official check-in QR code pass and dispatch the automated confirmation email."
-        maxWidth="md"
+        description="Review the Proof Matching Engine evidence below. Confirming will issue their official check-in QR pass and send the automated confirmation email."
+        maxWidth="lg"
       >
         <div className="space-y-4">
-          <div className="p-3 rounded-lg bg-[#00F5B8]/10 border border-[#00F5B8]/30 text-xs text-[#00F5B8]">
-            <div className="font-bold">Student: {activeReg?.full_name} ({activeReg?.reference_id})</div>
-            <div>Amount: {formatINR(activeReg?.amount || 0)}</div>
+          <div className="p-3 rounded-lg bg-[#00F5B8]/10 border border-[#00F5B8]/30 text-xs text-[#00F5B8] flex items-center justify-between">
+            <div>
+              <div className="font-bold">Student: {activeReg?.full_name} ({activeReg?.reference_id})</div>
+              <div>Email: {activeReg?.email}</div>
+            </div>
+            <div className="text-right font-mono font-bold text-sm">
+              {formatINR(activeReg?.amount || 0)}
+            </div>
           </div>
+
+          {activeReg && (() => {
+            const { report: stored } = extractMatchReportFromNote(activeReg.admin_note);
+            const modalReport = liveMatchReports[activeReg.id] || stored;
+            const regImgs = regImagesMap[activeReg.id] || [];
+            const modalReceiptUrl =
+              regImgs.find((i) => i.image_type === 'payment_receipt')?.signedUrl ||
+              (modalReport?.receiptPath ? signedUrls[modalReport.receiptPath] : null);
+            const modalPhonepeUrl =
+              regImgs.find((i) => i.image_type === 'phonepe_screenshot')?.signedUrl ||
+              (modalReport?.phonepePath ? signedUrls[modalReport.phonepePath] : null) ||
+              (activeReg.screenshot_path ? signedUrls[activeReg.screenshot_path] : null);
+
+            return (
+              <div className="space-y-3">
+                {(modalReceiptUrl || modalPhonepeUrl) && (
+                  <div className="grid grid-cols-2 gap-2.5">
+                    {modalReceiptUrl && (
+                      <div className="rounded-lg bg-[#061419] border border-[#00F5B8]/20 p-2 text-center">
+                        <div className="text-[10px] font-mono text-[#00F5B8] mb-1">1. College Receipt</div>
+                        <img
+                          src={modalReceiptUrl}
+                          alt="College Receipt"
+                          className="h-28 mx-auto object-contain rounded cursor-pointer"
+                          onClick={() => {
+                            setLightboxImageUrl(modalReceiptUrl);
+                            setLightboxTitle(`${activeReg.full_name} — College Receipt`);
+                          }}
+                        />
+                      </div>
+                    )}
+                    {modalPhonepeUrl && (
+                      <div className="rounded-lg bg-[#061419] border border-[#00F5B8]/20 p-2 text-center">
+                        <div className="text-[10px] font-mono text-[#00F5B8] mb-1">2. PhonePe / UPI</div>
+                        <img
+                          src={modalPhonepeUrl}
+                          alt="PhonePe Screenshot"
+                          className="h-28 mx-auto object-contain rounded cursor-pointer"
+                          onClick={() => {
+                            setLightboxImageUrl(modalPhonepeUrl);
+                            setLightboxTitle(`${activeReg.full_name} — PhonePe Screenshot`);
+                          }}
+                        />
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {modalReport && (
+                  <div className="rounded-lg bg-[#061419] border border-[#00F5B8]/25 p-3 space-y-2 text-[11px]">
+                    <div className="flex items-center justify-between">
+                      <span className="font-bold text-[#F0FDF9] flex items-center gap-1.5">
+                        <Sparkles className="w-3.5 h-3.5 text-[#00F5B8]" />
+                        <span>Proof Matching Engine Report (Tesseract OCR + SHA-256)</span>
+                      </span>
+                      <span
+                        className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded-full border ${
+                          modalReport.verdict === 'VERIFIED_MATCH'
+                            ? 'bg-[#00F5B8]/15 text-[#00F5B8] border-[#00F5B8]/40'
+                            : modalReport.verdict === 'MISMATCH'
+                            ? 'bg-[#AB252C]/20 text-[#F87171] border-[#AB252C]/40'
+                            : 'bg-[#F59E0B]/15 text-[#FCD34D] border-[#F59E0B]/40'
+                        }`}
+                      >
+                        {modalReport.score}% · {modalReport.verdict.replace('_', ' ')}
+                      </span>
+                    </div>
+                    <p className="text-[10px] text-[#94A3B8]">{modalReport.summary}</p>
+                    <div className="space-y-1 pt-1 border-t border-white/5">
+                      {modalReport.checks.map((chk) => (
+                        <div key={chk.id} className="flex items-start justify-between gap-2 text-[10px]">
+                          <span className="text-[#94A3B8]">
+                            <strong className="text-[#F0FDF9]">{chk.label}:</strong> {chk.evidence}
+                          </span>
+                          {(chk.receiptValue || chk.phonepeValue) && (
+                            <span className="font-mono text-[#00F5B8] flex-shrink-0">
+                              R:{chk.receiptValue || '-'} | P:{chk.phonepeValue || '-'}
+                            </span>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })()}
 
           <div>
             <label className="block text-xs font-semibold text-[#F0FDF9] mb-1">
@@ -746,7 +844,7 @@ export const AdminScreenshotReviewPage: React.FC = () => {
               className="w-full text-xs font-mono p-2.5 rounded-lg border border-[#00F5B8]/30 bg-[#061419] text-[#F0FDF9] placeholder:text-[#64748B] focus:outline-none focus:ring-1 focus:ring-[#00F5B8]"
             />
             <span className="text-[10px] text-[#94A3B8] mt-1 block">
-              This UTR will be recorded in the database audit log and sent in the confirmation email.
+              This UTR will be recorded in the database audit log and sent in the confirmation email with their QR pass.
             </span>
           </div>
 
@@ -764,7 +862,7 @@ export const AdminScreenshotReviewPage: React.FC = () => {
               disabled={isSubmitting || !verifiedTxnId.trim()}
               className="py-2.5 px-5 rounded-lg text-xs font-bold bg-[#00F5B8] hover:bg-[#48D9AD] text-[#0C1D18] shadow-[0_0_20px_rgba(0,245,184,0.3)] disabled:opacity-50 transition-colors"
             >
-              {isSubmitting ? 'Confirming & Issuing QR...' : 'Approve & Issue QR Pass'}
+              {isSubmitting ? 'Confirming & Sending QR Email...' : 'Approve & Send QR Pass Email'}
             </button>
           </div>
         </div>
