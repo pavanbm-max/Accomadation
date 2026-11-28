@@ -48,13 +48,17 @@ export const App: React.FC = () => {
                 }}
               />
               {/* Deep Obsidian & Cosmic Aurora Vignette to guarantee pristine WCAG AAA contrast */}
-              <div className="absolute inset-0 bg-gradient-to-b from-[#020608]/75 via-[#03090C]/55 to-[#020608]/90" />
-              <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(0,245,184,0.08),transparent_70%)]" />
+              <div className="absolute inset-0 bg-gradient-to-b from-[#020608]/80 via-[#03090C]/65 to-[#020608]/92" />
+              <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(0,245,184,0.07),transparent_68%)]" />
+              <div className="editorial-grain absolute inset-0" />
             </div>
 
             <div className="relative z-10 min-h-screen flex flex-col text-[#F0FDF9] font-sans antialiased selection:bg-[#00F5B8]/25 selection:text-[#00F5B8]">
+              <a href="#main-content" className="skip-link">
+                Skip to main content
+              </a>
               <Navbar />
-              <div className="flex-1">
+              <main id="main-content" className="flex-1">
                 <Suspense fallback={<RouteLoadingFallback />}>
                   <Routes>
                     {/* Public Guest Registration Flow */}
@@ -84,7 +88,7 @@ export const App: React.FC = () => {
                     <Route path="*" element={<Navigate to="/" replace />} />
                   </Routes>
                 </Suspense>
-              </div>
+              </main>
             </div>
           </BrowserRouter>
         </AuthProvider>

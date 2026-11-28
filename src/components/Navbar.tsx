@@ -51,6 +51,8 @@ export const Navbar: React.FC = () => {
           ) : (
             <Link
               to="/admin/login"
+              aria-label="Staff login"
+              title="Staff login"
               className="text-xs font-medium text-[#9FB9C1] hover:text-[#00F5B8] px-2.5 sm:px-3 py-2 rounded-md hover:bg-[#061419]/90 border border-transparent hover:border-[#00F5B8]/30 hover:shadow-[0_0_14px_rgba(0,245,184,0.15)] hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200 flex items-center gap-1.5 group"
             >
               <Shield className="w-3.5 h-3.5 text-[#00F5B8] transition-transform duration-200 group-hover:scale-110" />

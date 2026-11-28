@@ -279,181 +279,236 @@ export const RegisterPage: React.FC = () => {
   };
 
   return (
-    <div className="page-ambient-bg relative min-h-[calc(100vh-4rem)] py-8 sm:py-14 px-4 sm:px-6 lg:px-8 bg-transparent text-[#F0FDF9]">
-      <div className="max-w-4xl mx-auto space-y-8">
-        
+    <div className="page-ambient-bg relative min-h-[calc(100vh-4rem)] py-8 sm:py-12 px-4 sm:px-6 lg:px-8 bg-transparent text-[#F0FDF9]">
+      <div className="max-w-7xl mx-auto space-y-10">
+
         {/* Published Announcements Banner */}
         {announcements.length > 0 && (
           <motion.div
             initial={{ opacity: 0, y: -8 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
-            className="p-4 rounded-lg bg-[#24262A] border border-[#2B2E32] shadow-[0_4px_20px_rgba(0,0,0,0.35)] flex items-start gap-3.5"
+            transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+            className="p-4 rounded-xl bg-[#071117]/90 border border-[#00F5B8]/25 shadow-[0_8px_24px_rgba(0,0,0,0.4)] flex items-start gap-3.5"
           >
-            <Megaphone className="w-5 h-5 text-[#5EE5BC] flex-shrink-0 mt-0.5" />
-            <div className="text-sm text-[#F7FAFC]">
-              <span className="font-semibold block sm:inline mr-2">
-                {announcements[0].title}:
-              </span>
-              <span className="text-[#94A3B8]">{announcements[0].body}</span>
+            <Megaphone className="w-4 h-4 text-[#00F5B8] flex-shrink-0 mt-0.5" />
+            <div className="text-xs sm:text-sm text-[#F0FDF9]">
+              <span className="font-semibold mr-2">{announcements[0].title}:</span>
+              <span className="text-[#94ACB5]">{announcements[0].body}</span>
             </div>
           </motion.div>
         )}
 
-        {/* Editorial Hero Header with Prominent Official Logo */}
-        <div className="text-center space-y-5">
-          {/* Official University & Fest Identity Showcase */}
-          <div className="flex justify-center">
-            <div className="relative group">
-              <div className="absolute -inset-3 bg-gradient-to-r from-[#00F5B8]/20 via-[#38BDF8]/20 to-[#00F5B8]/20 rounded-3xl blur-xl opacity-75 group-hover:opacity-100 transition duration-500" />
-              <div className="relative flex items-center gap-4 sm:gap-6 px-5 sm:px-8 py-3 sm:py-4 rounded-2xl bg-[#061419]/90 backdrop-blur-xl border border-white/15 shadow-[0_8px_32px_rgba(0,0,0,0.65)]">
-                {/* GM University Authentic Gold Crest */}
-                <img 
-                  src="/gmu-logo.png" 
-                  alt="GM University" 
-                  className="h-12 sm:h-16 w-auto object-contain drop-shadow-[0_2px_14px_rgba(0,0,0,0.7)] transition-transform duration-200 group-hover:scale-105" 
+        {/* ASYMMETRIC 12-COLUMN EDITORIAL SPLIT */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
+
+          {/* LEFT STICKY ARCHITECTURAL DOSSIER COLUMN */}
+          <aside className="lg:col-span-5 lg:sticky lg:top-24 space-y-7 text-left">
+            {/* Official University & Fest Identity Lockup */}
+            <div className="inline-flex items-center gap-3.5 px-4 py-2.5 rounded-xl bg-[#071117]/90 backdrop-blur-xl border border-[#00F5B8]/20 shadow-[0_8px_28px_rgba(0,0,0,0.5)]">
+              <img
+                src="/gmu-logo.png"
+                alt="GM University"
+                className="h-9 sm:h-11 w-auto object-contain"
+                loading="eager"
+              />
+              <div className="h-7 w-px bg-white/15" />
+              <div className="flex flex-col">
+                <img
+                  src="/ignitron-2k26-logo.png"
+                  alt="IGNITRON 2K26"
+                  className="h-6 sm:h-7 w-auto object-contain"
                   loading="eager"
                 />
-                
-                {/* Refined Divider */}
-                <div className="h-10 sm:h-12 w-px bg-white/20" />
-                
-                {/* IGNITRON 2K26 Authentic Wordmark */}
-                <div className="flex flex-col text-left">
-                  <img 
-                    src="/ignitron-2k26-logo.png" 
-                    alt="IGNITRON 2K26" 
-                    className="h-8 sm:h-11 w-auto object-contain drop-shadow-[0_2px_16px_rgba(0,0,0,0.8)] transition-transform duration-200 group-hover:scale-105" 
-                    loading="eager"
-                  />
-                  <div className="flex items-center gap-2 mt-1.5">
-                    <span className="tracking-wider uppercase font-semibold text-[#9FB9C1] text-[10px] sm:text-xs">
-                      Campus Accommodation Portal
-                    </span>
-                    <span className="font-mono font-bold tracking-wider uppercase bg-[#00F5B8]/15 text-[#00F5B8] px-2 py-0.5 rounded border border-[#00F5B8]/30 text-[9px] sm:text-[10px] shadow-[0_0_8px_rgba(0,245,184,0.2)]">
-                      OFFICIAL
-                    </span>
-                  </div>
+                <div className="flex items-center gap-2 mt-1">
+                  <span className="font-mono tracking-[0.12em] uppercase font-medium text-[#94ACB5] text-[9px]">
+                    Campus Accommodation
+                  </span>
+                  <span className="font-mono font-bold tracking-wider uppercase bg-[#00F5B8]/15 text-[#00F5B8] px-1.5 py-0.2 rounded border border-[#00F5B8]/30 text-[9px]">
+                    OFFICIAL
+                  </span>
                 </div>
               </div>
             </div>
-          </div>
 
-          <h1 className="text-2xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-[#F7FAFC] font-heading leading-tight">
-            Hostel stay registration
-          </h1>
-          <p className="text-xs sm:text-base text-[#94A3B8] max-w-xl mx-auto leading-relaxed px-2">
-            Reserve your campus accommodation for Ignitron 2K26. Verified stay allotment is generated immediately upon payment.
-          </p>
+            {/* Fluid Editorial Display Headline */}
+            <div className="space-y-3">
+              <div className="font-mono text-[11px] uppercase tracking-[0.18em] text-[#00F5B8] font-semibold">
+                GM University · Davangere
+              </div>
+              <h1
+                style={{ fontSize: 'var(--display)', textWrap: 'balance' as any }}
+                className="font-extrabold tracking-[-0.03em] text-[#F0FDF9] font-heading leading-[1.03]"
+              >
+                Hostel stay registration
+              </h1>
+              <p className="text-sm sm:text-base text-[#94ACB5] max-w-md leading-relaxed">
+                Reserve your campus accommodation for Ignitron 2K26. Verified stay allotment is generated immediately upon payment.
+              </p>
+            </div>
 
-          {/* Stepper (Details → Payment → Confirmed) */}
-          <div className="pt-2 flex items-center justify-center gap-1.5 sm:gap-4 text-[11px] sm:text-xs font-medium">
-            <div className="flex items-center gap-1.5 sm:gap-2 text-[#00F5B8] font-semibold">
-              <span className="w-5 h-5 sm:w-6 sm:h-6 rounded-md bg-gradient-to-r from-[#00F5B8] to-[#00C49F] text-[#021713] flex items-center justify-center text-[10px] sm:text-xs font-bold shadow-[0_0_14px_rgba(0,245,184,0.4)]">
-                1
-              </span>
-              <span>Details</span>
-            </div>
-            <div className="w-4 sm:w-8 h-px bg-[#00F5B8]/30" />
-            <div className="flex items-center gap-1.5 sm:gap-2 text-[#9FB9C1]">
-              <span className="w-5 h-5 sm:w-6 sm:h-6 rounded-md bg-[#061419] border border-[#00F5B8]/20 text-[#9FB9C1] flex items-center justify-center text-[10px] sm:text-xs font-medium">
-                2
-              </span>
-              <span>Payment</span>
-            </div>
-            <div className="w-4 sm:w-8 h-px bg-[#00F5B8]/30" />
-            <div className="flex items-center gap-1.5 sm:gap-2 text-[#9FB9C1]">
-              <span className="w-5 h-5 sm:w-6 sm:h-6 rounded-md bg-[#061419] border border-[#00F5B8]/20 text-[#9FB9C1] flex items-center justify-center text-[10px] sm:text-xs font-medium">
-                3
-              </span>
-              <span>Confirmed</span>
-            </div>
-          </div>
-        </div>
-
-        {/* UNPAID PENDING BANNER */}
-        <AnimatePresence>
-          {unpaidPending && (
-            <motion.div
-              initial={{ opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: 'auto' }}
-              exit={{ opacity: 0, height: 0 }}
-              transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
-              className="p-5 rounded-xl bg-[#F59E0B]/10 border border-[#F59E0B]/30 shadow-[0_4px_20px_rgba(0,0,0,0.35)] flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-            >
-              <div className="flex items-start gap-3.5">
-                <Clock className="w-5 h-5 text-[#F59E0B] flex-shrink-0 mt-0.5" />
-                <div className="text-sm text-[#FCD34D]">
-                  <span className="font-semibold">You have an unpaid registration</span> ({unpaidPending.referenceId}) for{' '}
-                  <span className="font-semibold">{unpaidPending.firstName}</span>.
-                  <div className="text-xs text-[#F59E0B] mt-1">
-                    Your spot is not reserved until payment is completed.
-                  </div>
+            {/* Crisp Architectural 3-Step Rail */}
+            <div className="rounded-xl bg-[#071117]/80 border border-[#00F5B8]/15 p-4 space-y-3">
+              <div className="font-mono text-[10px] uppercase tracking-[0.16em] text-[#94ACB5]">
+                Allotment Workflow
+              </div>
+              <div className="grid grid-cols-3 gap-2 text-xs">
+                <div className="flex items-center gap-2 text-[#00F5B8] font-semibold">
+                  <span className="w-6 h-6 rounded-md bg-[#00F5B8] text-[#021713] flex items-center justify-center font-mono text-[11px] font-bold">
+                    01
+                  </span>
+                  <span>Details</span>
+                </div>
+                <div className="flex items-center gap-2 text-[#94ACB5]">
+                  <span className="w-6 h-6 rounded-md bg-[#0B1921] border border-white/10 flex items-center justify-center font-mono text-[11px]">
+                    02
+                  </span>
+                  <span>Payment</span>
+                </div>
+                <div className="flex items-center gap-2 text-[#94ACB5]">
+                  <span className="w-6 h-6 rounded-md bg-[#0B1921] border border-white/10 flex items-center justify-center font-mono text-[11px]">
+                    03
+                  </span>
+                  <span>QR Pass</span>
                 </div>
               </div>
+            </div>
 
-              <div className="flex items-center gap-2 flex-shrink-0">
-                <button
-                  type="button"
-                  onClick={() => navigate(`/checkout/${unpaidPending.scanToken}`)}
-                  className="px-4 py-2 rounded-lg bg-[#F59E0B] hover:bg-[#D97706] text-[#0C1D18] font-bold text-xs shadow-soft hover:shadow-[0_0_16px_rgba(245,158,11,0.35)] hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200 focus:ring-2 focus:ring-[#00F5B8] focus:outline-none"
-                >
-                  Resume payment
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setUnpaidPending(null)}
-                  className="px-3 py-2 rounded-lg text-[#FCD34D] hover:bg-[#F59E0B]/20 text-xs font-medium transition-colors"
-                >
-                  Start fresh
-                </button>
+            {/* Compact Accommodation Help Desk Card */}
+            <div className="rounded-xl bg-[#071117]/80 border border-[#00F5B8]/15 p-5 space-y-4">
+              <div className="flex items-center justify-between gap-2 pb-3 border-b border-white/10">
+                <div className="flex items-center gap-2 text-xs font-semibold text-[#00F5B8] uppercase tracking-wider font-mono">
+                  <HelpCircle className="w-3.5 h-3.5" />
+                  <span>Accommodation Help Desk</span>
+                </div>
+                <span className="text-[10px] font-mono text-[#94ACB5] flex items-center gap-1">
+                  <Clock className="w-3 h-3 text-[#00F5B8]" />
+                  8AM – 10PM
+                </span>
               </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
 
-        {/* PAID DUPLICATE – Now handled by Modal below */}
-
-        {/* REGISTRATION FORM CARD WITH ELEGANT INSTITUTIONAL WATERMARK */}
-        <TiltCard className="p-4 sm:p-8 md:p-10 relative overflow-hidden">
-          {/* Subtle Faded GM University Crest Watermark (Top Right) */}
-          <img 
-            src="/gmu-logo.png" 
-            alt="" 
-            aria-hidden="true" 
-            className="pointer-events-none select-none absolute -right-12 -top-12 w-64 sm:w-80 opacity-[0.045] object-contain" 
-          />
-          {/* Subtle Faded IGNITRON 2K26 Wordmark Watermark (Bottom Left) */}
-          <img 
-            src="/ignitron-2k26-logo.png" 
-            alt="" 
-            aria-hidden="true" 
-            className="pointer-events-none select-none absolute -left-16 -bottom-8 w-72 sm:w-96 opacity-[0.04] object-contain" 
-          />
-
-          <form onSubmit={handleSubmit} className="relative z-10 space-y-6">
-            
-            {/* Registration Mode Selector: Individual vs Team */}
-            <div className="space-y-2 pb-2">
-              <label className="block text-xs font-semibold text-[#9FB9C1] uppercase tracking-wider">
-                Select Booking Type
-              </label>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-1.5 rounded-xl bg-[#040E12]/80 backdrop-blur-md border border-[#00F5B8]/20">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsTeamMode(false);
-                    setTeammates([]);
-                  }}
-                  className={`group flex items-center gap-3 p-3 rounded-lg text-left transition-all duration-200 cursor-pointer active:scale-[0.98] ${
-                    !isTeamMode
-                      ? 'bg-gradient-to-r from-[#00F5B8] to-[#00C49F] text-[#021713] shadow-[0_0_28px_rgba(0,245,184,0.4),0_4px_16px_rgba(0,0,0,0.5)] font-semibold scale-[1.01]'
-                      : 'text-[#9FB9C1] hover:text-[#F0FDF9] hover:bg-[#071820] hover:border hover:border-[#00F5B8]/30 hover:shadow-[0_0_16px_rgba(0,245,184,0.1)] hover:-translate-y-0.5 border border-transparent'
-                  }`}
+              <div className="space-y-2.5">
+                <a
+                  href="tel:+919980745913"
+                  className="group flex items-center justify-between p-3 rounded-lg bg-[#050C10]/90 border border-white/10 hover:border-[#00F5B8]/45 transition-colors"
                 >
-                  <div className={`p-2 rounded-md transition-transform duration-200 ${!isTeamMode ? 'bg-[#021713]/15 text-[#021713]' : 'bg-[#0B1E26] text-[#00F5B8] group-hover:scale-110'}`}>
-                    <User className="w-4 h-4" />
+                  <div className="flex items-center gap-3">
+                    <Phone className="w-4 h-4 text-[#00F5B8]" />
+                    <div>
+                      <div className="text-[10px] text-[#94ACB5] uppercase tracking-wider font-mono">Helpline &amp; WhatsApp</div>
+                      <div className="text-sm font-bold text-[#F0FDF9] font-mono tabular-nums group-hover:text-[#00F5B8] transition-colors">
+                        +91 99807 45913
+                      </div>
+                    </div>
                   </div>
+                  <ArrowRight className="w-3.5 h-3.5 text-[#94ACB5] group-hover:text-[#00F5B8] group-hover:translate-x-0.5 transition-all" />
+                </a>
+
+                <a
+                  href="mailto:pavan.b.m1598@gmail.com?subject=Ignitron%202K26%20Hostel%20Accommodation%20Query"
+                  className="group flex items-center justify-between p-3 rounded-lg bg-[#050C10]/90 border border-white/10 hover:border-[#00F5B8]/45 transition-colors"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <Mail className="w-4 h-4 text-[#00F5B8] flex-shrink-0" />
+                    <div className="min-w-0">
+                      <div className="text-[10px] text-[#94ACB5] uppercase tracking-wider font-mono">Official Inquiries</div>
+                      <div className="text-xs font-semibold text-[#F0FDF9] truncate group-hover:text-[#00F5B8] transition-colors">
+                        pavan.b.m1598@gmail.com
+                      </div>
+                    </div>
+                  </div>
+                  <ArrowRight className="w-3.5 h-3.5 text-[#94ACB5] flex-shrink-0 group-hover:text-[#00F5B8] group-hover:translate-x-0.5 transition-all" />
+                </a>
+
+                <div className="flex items-center gap-3 px-3 py-2 text-xs text-[#94ACB5]">
+                  <MapPin className="w-3.5 h-3.5 text-[#00F5B8] flex-shrink-0" />
+                  <span>Hostel Allocation Center · Main Campus Reception</span>
+                </div>
+              </div>
+            </div>
+          </aside>
+
+          {/* RIGHT PRIMARY INSTRUMENT COLUMN */}
+          <div className="lg:col-span-7 space-y-6">
+
+            {/* UNPAID PENDING BANNER */}
+            <AnimatePresence>
+              {unpaidPending && (
+                <motion.div
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: 'auto' }}
+                  exit={{ opacity: 0, height: 0 }}
+                  transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+                  className="p-5 rounded-xl bg-[#F59E0B]/10 border border-[#F59E0B]/30 shadow-[0_4px_20px_rgba(0,0,0,0.35)] flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                >
+                  <div className="flex items-start gap-3.5">
+                    <Clock className="w-5 h-5 text-[#F59E0B] flex-shrink-0 mt-0.5" />
+                    <div className="text-sm text-[#FCD34D]">
+                      <span className="font-semibold">You have an unpaid registration</span> ({unpaidPending.referenceId}) for{' '}
+                      <span className="font-semibold">{unpaidPending.firstName}</span>.
+                      <div className="text-xs text-[#F59E0B] mt-1">
+                        Your spot is not reserved until payment is completed.
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2 flex-shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => navigate(`/checkout/${unpaidPending.scanToken}`)}
+                      className="px-4 py-2 rounded-lg bg-[#F59E0B] hover:bg-[#D97706] text-[#0C1D18] font-bold text-xs shadow-soft transition-all"
+                    >
+                      Resume payment
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setUnpaidPending(null)}
+                      className="px-3 py-2 rounded-lg text-[#FCD34D] hover:bg-[#F59E0B]/20 text-xs font-medium transition-colors"
+                    >
+                      Start fresh
+                    </button>
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+
+            {/* REGISTRATION FORM INSTRUMENT */}
+            <TiltCard className="p-5 sm:p-8 relative overflow-hidden">
+              {/* Subtle Faded GM University Crest Watermark (Top Right) */}
+              <img
+                src="/gmu-logo.png"
+                alt=""
+                aria-hidden="true"
+                className="pointer-events-none select-none absolute -right-14 -top-14 w-64 sm:w-72 opacity-[0.025] object-contain"
+              />
+
+              <form onSubmit={handleSubmit} className="relative z-10 space-y-6">
+
+                {/* Registration Mode Selector: Individual vs Team */}
+                <div className="space-y-2 pb-2">
+                  <div className="flex items-center justify-between">
+                    <label className="block text-[11px] font-mono font-semibold text-[#94ACB5] uppercase tracking-[0.14em]">
+                      01 / Select Booking Type
+                    </label>
+                    <span className="text-[11px] font-mono text-[#00F5B8]">
+                      ₹{settings.per_night_fee} / night
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-1.5 rounded-xl bg-[#040E12]/80 backdrop-blur-md border border-[#00F5B8]/20">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsTeamMode(false);
+                        setTeammates([]);
+                      }}
+                      className={`group flex items-center gap-3 p-3 rounded-lg text-left transition-all duration-200 cursor-pointer active:scale-[0.98] ${
+                        !isTeamMode
+                          ? 'bg-gradient-to-r from-[#00F5B8] to-[#00C49F] text-[#021713] shadow-[0_0_24px_rgba(0,245,184,0.35)] font-semibold'
+                          : 'text-[#9FB9C1] hover:text-[#F0FDF9] hover:bg-[#071820] border border-transparent hover:border-[#00F5B8]/25'
+                      }`}
+                    >
+                      <div className={`p-2 rounded-md ${!isTeamMode ? 'bg-[#021713]/15 text-[#021713]' : 'bg-[#0B1E26] text-[#00F5B8]'}`}>
+                        <User className="w-4 h-4" />
+                      </div>
                   <div>
                     <div className="text-xs sm:text-sm font-bold">Individual Stay</div>
                     <div className={`text-[11px] ${!isTeamMode ? 'text-[#021713]/80' : 'text-[#5A7E88]'}`}>
@@ -514,7 +569,7 @@ export const RegisterPage: React.FC = () => {
                   Full name (as per student or government ID) *
                 </label>
                 <div className="relative group">
-                  <User className="w-4 h-4 text-[#5A7E88] group-focus-within:text-[#00F5B8] transition-colors duration-200 absolute left-3.5 top-3.5 pointer-events-none" />
+                  <User className="w-4 h-4 text-[#94ACB5] group-focus-within:text-[#00F5B8] transition-colors duration-200 absolute left-3.5 top-3.5 pointer-events-none" />
                   <input
                     type="text"
                     required
@@ -532,7 +587,7 @@ export const RegisterPage: React.FC = () => {
                   Mobile number *
                 </label>
                 <div className="relative group">
-                  <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center text-xs font-semibold text-[#5A7E88] group-focus-within:text-[#00F5B8] select-none transition-colors duration-200">
+                  <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center text-xs font-semibold text-[#94ACB5] group-focus-within:text-[#00F5B8] select-none transition-colors duration-200">
                     +91
                   </span>
                   <input
@@ -571,7 +626,7 @@ export const RegisterPage: React.FC = () => {
                 <select
                   value={gender}
                   onChange={(e) => setGender(e.target.value)}
-                  className="w-full h-11 px-3.5 rounded-lg border border-[#00F5B8]/20 bg-[#051117]/85 backdrop-blur-md text-[#F0FDF9] hover:border-[#00F5B8]/45 hover:bg-[#071720] focus:border-[#00F5B8] focus:ring-2 focus:ring-[#00F5B8]/30 focus:shadow-[0_0_18px_rgba(0,245,184,0.2)] focus:outline-none text-sm transition-all duration-200"
+                  className="appearance-none w-full h-11 px-3.5 rounded-lg border border-[#00F5B8]/20 bg-[#051117]/85 backdrop-blur-md text-[#F0FDF9] hover:border-[#00F5B8]/45 hover:bg-[#071720] focus:border-[#00F5B8] focus:ring-2 focus:ring-[#00F5B8]/30 focus:shadow-[0_0_18px_rgba(0,245,184,0.2)] focus:outline-none text-sm transition-all duration-200"
                 >
                   <option value="Male">Male (Boys Hostel Block)</option>
                   <option value="Female">Female (Girls Hostel Block)</option>
@@ -584,7 +639,7 @@ export const RegisterPage: React.FC = () => {
                   College or organisation *
                 </label>
                 <div className="relative group">
-                  <Building className="w-4 h-4 text-[#5A7E88] group-focus-within:text-[#00F5B8] transition-colors duration-200 absolute left-3.5 top-3.5 pointer-events-none" />
+                  <Building className="w-4 h-4 text-[#94ACB5] group-focus-within:text-[#00F5B8] transition-colors duration-200 absolute left-3.5 top-3.5 pointer-events-none" />
                   <input
                     type="text"
                     required
@@ -602,7 +657,7 @@ export const RegisterPage: React.FC = () => {
                   Emergency contact (name &amp; phone) *
                 </label>
                 <div className="relative group">
-                  <ShieldAlert className="w-4 h-4 text-[#5A7E88] group-focus-within:text-[#00F5B8] transition-colors duration-200 absolute left-3.5 top-3.5 pointer-events-none" />
+                  <ShieldAlert className="w-4 h-4 text-[#94ACB5] group-focus-within:text-[#00F5B8] transition-colors duration-200 absolute left-3.5 top-3.5 pointer-events-none" />
                   <input
                     type="text"
                     required
@@ -907,99 +962,23 @@ export const RegisterPage: React.FC = () => {
             </div>
           </form>
         </TiltCard>
-
-        {/* HELP & QUERY CONTACT SUPPORT DESK */}
-        <div className="rounded-xl bg-[#061419]/80 backdrop-blur-xl border border-[#00F5B8]/20 shadow-[0_8px_32px_rgba(0,0,0,0.65),0_0_24px_rgba(0,245,184,0.06)] p-6 sm:p-8 space-y-6 relative overflow-hidden before:absolute before:inset-x-0 before:top-0 before:h-px before:bg-gradient-to-r before:from-transparent before:via-[#00F5B8]/40 before:to-transparent">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#00F5B8]/15">
-            <div className="space-y-1">
-              <div className="inline-flex items-center gap-2 text-xs font-semibold text-[#00F5B8] uppercase tracking-wider">
-                <HelpCircle className="w-4 h-4 text-[#00F5B8]" />
-                <span>Accommodation Help Desk</span>
-              </div>
-              <h3 className="text-lg sm:text-xl font-bold font-heading text-[#F0FDF9]">
-                Have queries about hostel allotment?
-              </h3>
-              <p className="text-xs text-[#9FB9C1]">
-                Our student coordinators and accommodation staff are available to assist you.
-              </p>
-            </div>
-            <div className="flex items-center gap-2 text-xs text-[#9FB9C1] bg-[#0B1E26]/90 px-3 py-1.5 rounded-lg border border-[#00F5B8]/20 w-fit">
-              <Clock className="w-3.5 h-3.5 text-[#00F5B8]" />
-              <span>Desk Hours: 8:00 AM – 10:00 PM</span>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {/* Phone Support */}
-            <a
-              href="tel:+919980745913"
-              className="group p-4 sm:p-5 rounded-xl bg-[#07161D]/75 backdrop-blur-md border border-[#00F5B8]/20 hover:border-[#00F5B8]/60 hover:bg-[#081F28]/90 hover:-translate-y-1 hover:shadow-[0_12px_36px_rgba(0,0,0,0.6),0_0_24px_rgba(0,245,184,0.2)] transition-all duration-200 block"
-            >
-              <div className="flex items-center gap-3 mb-2">
-                <span className="p-2 rounded-lg bg-[#00F5B8]/10 text-[#00F5B8] group-hover:scale-110 group-hover:bg-[#00F5B8]/20 group-hover:shadow-[0_0_12px_rgba(0,245,184,0.4)] transition-all duration-200">
-                  <Phone className="w-4 h-4" />
-                </span>
-                <span className="text-xs font-medium text-[#9FB9C1]">Helpline &amp; WhatsApp</span>
-              </div>
-              <div className="text-base font-bold text-[#F0FDF9] font-mono group-hover:text-[#00F5B8] transition-colors duration-200">
-                +91 99807 45913
-              </div>
-              <span className="text-[11px] text-[#00F5B8] font-medium mt-1 inline-flex items-center gap-1">
-                <span>Tap to call / message</span>
-                <ArrowRight className="w-3 h-3 group-hover:translate-x-1 transition-transform duration-200" />
-              </span>
-            </a>
-
-            {/* Email Support */}
-            <a
-              href="mailto:pavan.b.m1598@gmail.com?subject=Ignitron%202K26%20Hostel%20Accommodation%20Query"
-              className="group p-4 sm:p-5 rounded-xl bg-[#07161D]/75 backdrop-blur-md border border-[#00F5B8]/20 hover:border-[#00F5B8]/60 hover:bg-[#081F28]/90 hover:-translate-y-1 hover:shadow-[0_12px_36px_rgba(0,0,0,0.6),0_0_24px_rgba(0,245,184,0.2)] transition-all duration-200 block"
-            >
-              <div className="flex items-center gap-3 mb-2">
-                <span className="p-2 rounded-lg bg-[#00F5B8]/10 text-[#00F5B8] group-hover:scale-110 group-hover:bg-[#00F5B8]/20 group-hover:shadow-[0_0_12px_rgba(0,245,184,0.4)] transition-all duration-200">
-                  <Mail className="w-4 h-4" />
-                </span>
-                <span className="text-xs font-medium text-[#9FB9C1]">Official Inquiries</span>
-              </div>
-              <div className="text-sm font-bold text-[#F0FDF9] truncate group-hover:text-[#00F5B8] transition-colors duration-200" title="pavan.b.m1598@gmail.com">
-                pavan.b.m1598@gmail.com
-              </div>
-              <span className="text-[11px] text-[#00F5B8] font-medium mt-1 inline-flex items-center gap-1">
-                <span>Send direct email</span>
-                <ArrowRight className="w-3 h-3 group-hover:translate-x-1 transition-transform duration-200" />
-              </span>
-            </a>
-
-            {/* Campus Desk Location */}
-            <div className="group p-4 sm:p-5 rounded-xl bg-[#07161D]/75 backdrop-blur-md border border-[#00F5B8]/20 hover:border-[#00F5B8]/40 hover:bg-[#081F28]/90 transition-all duration-200 sm:col-span-2 lg:col-span-1">
-              <div className="flex items-center gap-3 mb-2">
-                <span className="p-2 rounded-lg bg-[#00F5B8]/10 text-[#00F5B8] group-hover:scale-110 group-hover:bg-[#00F5B8]/20 transition-all duration-200">
-                  <MapPin className="w-4 h-4" />
-                </span>
-                <span className="text-xs font-medium text-[#9FB9C1]">Campus Location</span>
-              </div>
-              <div className="text-xs font-semibold text-[#F0FDF9] leading-snug">
-                Hostel Allocation Center
-              </div>
-              <div className="text-[11px] text-[#9FB9C1] mt-0.5">
-                Main Campus Reception &amp; Boys/Girls Blocks
-              </div>
-            </div>
           </div>
         </div>
 
         {/* REFINED BRAND FOOTER */}
-        <footer className="pt-6 pb-8 border-t border-[#00F5B8]/15 text-center space-y-4">
+        <footer className="rounded-2xl bg-[#071117]/88 backdrop-blur-xl border border-[#00F5B8]/15 px-6 py-7 text-center space-y-4 shadow-[0_12px_36px_rgba(0,0,0,0.5)]">
           <div className="flex items-center justify-center gap-3 sm:gap-4 flex-wrap">
             <img
               src="/gmu-logo.png"
               alt="GM University"
+              loading="eager"
               className="h-10 w-auto object-contain drop-shadow-[0_2px_10px_rgba(0,0,0,0.6)]"
             />
             <div className="h-6 w-px bg-white/20" />
             <img
               src="/ignitron-2k26-logo.png"
               alt="IGNITRON 2K26"
+              loading="eager"
               className="h-7 w-auto object-contain drop-shadow-[0_2px_10px_rgba(0,0,0,0.6)]"
             />
             <span className="font-mono text-[10px] uppercase font-bold px-2 py-0.5 rounded bg-[#00F5B8]/15 text-[#00F5B8] border border-[#00F5B8]/30">
@@ -1007,14 +986,14 @@ export const RegisterPage: React.FC = () => {
             </span>
           </div>
 
-          <p className="text-xs text-[#9FB9C1] max-w-md mx-auto leading-relaxed">
+          <p className="text-xs text-[#94ACB5] max-w-md mx-auto leading-relaxed">
             GM University, Davangere · IGNITRON 2K26 National Technical Fest · For inquiries contact <a href="mailto:pavan.b.m1598@gmail.com" className="text-[#00F5B8] hover:underline">pavan.b.m1598@gmail.com</a> or call <a href="tel:+919980745913" className="text-[#00F5B8] hover:underline">+91 99807 45913</a>.
           </p>
 
-          <div className="text-[11px] text-[#5A7E88] flex items-center justify-center gap-2">
+          <div className="text-[11px] text-[#94ACB5] flex items-center justify-center gap-2">
             <span>© 2026 GM University &amp; Ignitron. All rights reserved.</span>
             <span>·</span>
-            <Link to="/admin/login" className="hover:text-[#00F5B8] transition-colors">
+            <Link to="/admin/login" className="text-[#00F5B8] hover:underline transition-colors">
               Staff Portal
             </Link>
           </div>

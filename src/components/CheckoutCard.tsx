@@ -69,7 +69,7 @@ export const CheckoutCard: React.FC<CheckoutCardProps> = ({
   const ringColor = minutes < 5 ? '#AB252C' : minutes < 10 ? '#F59E0B' : '#5EE5BC';
 
   return (
-    <div className="relative w-full max-w-xl mx-auto rounded-xl bg-[#061419]/85 backdrop-blur-xl border border-[#00F5B8]/20 shadow-[0_8px_32px_rgba(0,0,0,0.65)] hover:border-[#00F5B8]/35 transition-all duration-300 p-4 sm:p-8 overflow-hidden text-[#F0FDF9] before:absolute before:inset-x-0 before:top-0 before:h-px before:bg-gradient-to-r before:from-transparent before:via-[#00F5B8]/40 before:to-transparent">
+    <div className="relative w-full max-w-xl mx-auto rounded-2xl bg-[#071117]/88 backdrop-blur-xl border border-[#00F5B8]/18 shadow-[0_16px_48px_rgba(0,0,0,0.65)] hover:border-[#00F5B8]/35 transition-colors duration-300 p-4 sm:p-8 overflow-hidden text-[#F0FDF9] before:absolute before:inset-x-0 before:top-0 before:h-px before:bg-gradient-to-r before:from-transparent before:via-[#00F5B8]/50 before:to-transparent tabular-nums">
       {/* Subtle Institutional Watermark */}
       <img 
         src="/ignitron-2k26-logo.png" 

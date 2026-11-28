@@ -2,6 +2,49 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  --bg: #03070A;
+  --surface: #071117;
+  --surface-elev: #0B1921;
+  --ink: #F0FDF9;
+  --ink-muted: #94ACB5;
+  --line: rgba(0, 245, 184, 0.15);
+  --accent: #00F5B8;
+  --dur-fast: 180ms;
+  --dur-base: 380ms;
+  --dur-slow: 750ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --display: clamp(2.15rem, 1.4rem + 2.8vw, 3.65rem);
+}
+
+/* Keyboard Skip Link */
+.skip-link {
+  position: fixed;
+  top: -100px;
+  left: 16px;
+  z-index: 100;
+  padding: 10px 16px;
+  border-radius: 0.5rem;
+  background: #00F5B8;
+  color: #021713;
+  font-weight: 700;
+  font-size: 13px;
+  transition: top var(--dur-fast) var(--ease-out);
+}
+.skip-link:focus {
+  top: 16px;
+}
+
+/* Subtle 2.5% Editorial Film-Grain Overlay */
+.editorial-grain {
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.032'/%3E%3C/svg%3E");
+  background-repeat: repeat;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
 @layer base {
   /* Inherit custom typography into all form controls */
   input,
@@ -17,11 +60,11 @@
     letter-spacing: inherit;
   }
 
-  input,
+  input:not([type="checkbox"]):not([type="radio"]):not([type="date"]),
   textarea,
   select {
-    appearance: none;
-    -webkit-appearance: none;
+    appearance: none !important;
+    -webkit-appearance: none !important;
     background-color: rgba(5, 16, 21, 0.85);
     backdrop-filter: blur(12px);
     color: #F0FDF9;
@@ -29,7 +72,16 @@
     border-radius: 0.5rem;
   }
 
-  .dark input,
+  input[type="date"]::-webkit-calendar-picker-indicator {
+    filter: invert(0.85) sepia(0.3) saturate(2.5) hue-rotate(115deg);
+    cursor: pointer;
+    opacity: 0.85;
+  }
+  input[type="date"]::-webkit-calendar-picker-indicator:hover {
+    opacity: 1;
+  }
+
+  .dark input:not([type="checkbox"]):not([type="radio"]),
   .dark textarea,
   .dark select {
     background-color: rgba(5, 16, 21, 0.85);
@@ -43,6 +95,7 @@
 
   /* Smooth scroll & antialiasing */
   html {
+    color-scheme: dark;
     scroll-behavior: smooth;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
