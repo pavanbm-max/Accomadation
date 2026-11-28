@@ -1,27 +1,25 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { OrderSummary } from '../components/OrderSummary';
-import { TiltCard } from '../components/TiltCard';
 import { Modal } from '../components/Modal';
-import { calculateNights } from '../lib/formatters';
+import { calculateNights, formatINR } from '../lib/formatters';
+import { CountUp } from '../components/CountUp';
 import { 
   getPublicSettings, 
   getPublishedAnnouncements, 
   createRegistration, 
   createTeamRegistrations,
-  lookupPending 
+  lookupPending,
+  getRegistrationPublic
 } from '../lib/api';
 import { useToast } from '../context/ToastContext';
 import type { PublicSettings, Announcement } from '../types';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
-  Calendar, 
   User, 
   Users,
   UserPlus,
   Trash2,
   Building, 
-  ShieldAlert, 
   ArrowRight, 
   Megaphone,
   CheckCircle2,
@@ -29,9 +27,8 @@ import {
   Phone,
   Mail,
   MapPin,
-  HelpCircle,
   ShieldCheck,
-  Utensils,
+  Calendar,
   Info
 } from 'lucide-react';
 
@@ -58,7 +55,7 @@ export const RegisterPage: React.FC = () => {
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
-  const [gender, setGender] = useState('Male');
+  const [gender, setGender] = useState<'Male' | 'Female'>('Male');
   const [collegeOrOrg, setCollegeOrOrg] = useState('');
   const [emergencyContact, setEmergencyContact] = useState('');
   const [checkInDate, setCheckInDate] = useState(tomorrow);
@@ -132,11 +129,48 @@ export const RegisterPage: React.FC = () => {
       }
     }
     loadData();
+
+    // Auto-detect recent active checkout/booking in this browser so returning users don't have to re-fill details
+    try {
+      const savedRaw = localStorage.getItem('ignitron_last_checkout');
+      if (savedRaw) {
+        const saved = JSON.parse(savedRaw);
+        if (saved?.scanToken) {
+          getRegistrationPublic(saved.scanToken)
+            .then((reg) => {
+              if (reg.paymentStatus === 'pending' && new Date(reg.expiresAt).getTime() > Date.now()) {
+                setUnpaidPending({
+                  found: true,
+                  firstName: (reg.fullName || '').split(' ')[0],
+                  referenceId: reg.referenceId,
+                  scanToken: reg.scanToken,
+                  expiresAt: reg.expiresAt,
+                });
+              } else if (reg.paymentStatus === 'under_review' || reg.isPaid || reg.paymentStatus === 'paid' || reg.paymentStatus === 'paid_at_desk') {
+                setUnpaidPending({
+                  found: true,
+                  firstName: (reg.fullName || '').split(' ')[0],
+                  referenceId: reg.referenceId,
+                  scanToken: reg.scanToken,
+                  expiresAt: reg.expiresAt,
+                });
+              } else {
+                localStorage.removeItem('ignitron_last_checkout');
+              }
+            })
+            .catch(() => {});
+        }
+      }
+    } catch {}
   }, []);
 
-  // Compute stay duration
+  // Compute stay duration and amounts
   const nights = calculateNights(checkInDate, checkOutDate);
   const totalMembersCount = isTeamMode ? 1 + teammates.length : 1;
+  const safeNights = Math.max(0, nights);
+  const baseTariff = safeNights * settings.per_night_fee * totalMembersCount;
+  const flatFeeTotal = (settings.flat_fee || 0) * totalMembersCount;
+  const grandTotal = baseTariff + flatFeeTotal;
 
   // Check for pending unpaid registration on phone / email blur
   const checkPending = async (identifier: string) => {
@@ -216,7 +250,6 @@ export const RegisterPage: React.FC = () => {
           members: allMembers,
         });
 
-        // Store all teammate tickets in localStorage so each can be viewed / printed
         if (res.allRegistrations && res.allRegistrations.length > 0) {
           const passPayload = JSON.stringify(res.allRegistrations);
           res.allRegistrations.forEach((r) => {
@@ -229,6 +262,12 @@ export const RegisterPage: React.FC = () => {
           toastSuccess(`Team accommodation registered for ${allMembers.length} participants!`);
           navigate(`/confirmation/${res.primaryRegistration.scanToken}`);
         } else {
+          try {
+            localStorage.setItem('ignitron_last_checkout', JSON.stringify({
+              scanToken: res.primaryRegistration.scanToken,
+              referenceId: res.primaryRegistration.referenceId,
+            }));
+          } catch {}
           navigate(`/checkout/${res.primaryRegistration.scanToken}`);
         }
       } catch (err: any) {
@@ -263,6 +302,12 @@ export const RegisterPage: React.FC = () => {
         toastSuccess('Registration confirmed! (Exempt or zero-fee stay)');
         navigate(`/confirmation/${res.scanToken}`);
       } else {
+        try {
+          localStorage.setItem('ignitron_last_checkout', JSON.stringify({
+            scanToken: res.scanToken,
+            referenceId: res.referenceId,
+          }));
+        } catch {}
         navigate(`/checkout/${res.scanToken}`);
       }
     } catch (err: any) {
@@ -279,728 +324,614 @@ export const RegisterPage: React.FC = () => {
   };
 
   return (
-    <div className="page-ambient-bg relative min-h-[calc(100vh-4rem)] py-8 sm:py-12 px-4 sm:px-6 lg:px-8 bg-transparent text-[#F0FDF9]">
-      <div className="max-w-7xl mx-auto space-y-10">
+    <div className="min-h-[calc(100dvh-4rem)] flex flex-col justify-center pt-6 pb-24 lg:py-10 px-4 sm:px-6 lg:px-8 text-[#F0FDF9]">
+      <div className="max-w-5xl w-full mx-auto space-y-6">
 
-        {/* Published Announcements Banner */}
+        {/* ANNOUNCEMENT BANNER */}
         {announcements.length > 0 && (
-          <motion.div
-            initial={{ opacity: 0, y: -8 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-            className="p-4 rounded-xl bg-[#071117]/90 border border-[#00F5B8]/25 shadow-[0_8px_24px_rgba(0,0,0,0.4)] flex items-start gap-3.5"
-          >
+          <div className="p-3.5 px-4 rounded-2xl bg-[#061217] border border-[#00F5B8]/20 flex items-start gap-3 text-xs sm:text-sm text-[#F0FDF9]">
             <Megaphone className="w-4 h-4 text-[#00F5B8] flex-shrink-0 mt-0.5" />
-            <div className="text-xs sm:text-sm text-[#F0FDF9]">
-              <span className="font-semibold mr-2">{announcements[0].title}:</span>
+            <div>
+              <span className="font-semibold text-[#00F5B8] mr-2">{announcements[0].title}:</span>
               <span className="text-[#94ACB5]">{announcements[0].body}</span>
             </div>
-          </motion.div>
+          </div>
         )}
 
-        {/* ASYMMETRIC 12-COLUMN EDITORIAL SPLIT */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
-
-          {/* LEFT STICKY ARCHITECTURAL DOSSIER COLUMN */}
-          <aside className="lg:col-span-5 lg:sticky lg:top-24 space-y-7 text-left">
-            {/* Official University & Fest Identity Lockup */}
-            <div className="inline-flex items-center gap-3.5 px-4 py-2.5 rounded-xl bg-[#071117]/90 backdrop-blur-xl border border-[#00F5B8]/20 shadow-[0_8px_28px_rgba(0,0,0,0.5)]">
-              <img
-                src="/gmu-logo.png"
-                alt="GM University"
-                className="h-9 sm:h-11 w-auto object-contain"
-                loading="eager"
-              />
-              <div className="h-7 w-px bg-white/15" />
-              <div className="flex flex-col">
-                <img
-                  src="/ignitron-2k26-logo.png"
-                  alt="IGNITRON 2K26"
-                  className="h-6 sm:h-7 w-auto object-contain"
-                  loading="eager"
-                />
-                <div className="flex items-center gap-2 mt-1">
-                  <span className="font-mono tracking-[0.12em] uppercase font-medium text-[#94ACB5] text-[9px]">
-                    Campus Accommodation
-                  </span>
-                  <span className="font-mono font-bold tracking-wider uppercase bg-[#00F5B8]/15 text-[#00F5B8] px-1.5 py-0.2 rounded border border-[#00F5B8]/30 text-[9px]">
-                    OFFICIAL
-                  </span>
+        {/* UNPAID PENDING RESERVATION ALERT */}
+        <AnimatePresence>
+          {unpaidPending && (
+            <motion.div
+              initial={{ opacity: 0, y: -6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              className="p-4 rounded-2xl bg-[#F59E0B]/10 border border-[#F59E0B]/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+            >
+              <div className="flex items-center gap-3">
+                <Clock className="w-4 h-4 text-[#F59E0B] flex-shrink-0" />
+                <div className="text-xs sm:text-sm text-[#FCD34D]">
+                  <span className="font-semibold">Unpaid reservation found</span> ({unpaidPending.referenceId}) for{' '}
+                  <span className="font-semibold">{unpaidPending.firstName}</span>.
                 </div>
               </div>
-            </div>
 
-            {/* Fluid Editorial Display Headline */}
-            <div className="space-y-3">
-              <div className="font-mono text-[11px] uppercase tracking-[0.18em] text-[#00F5B8] font-semibold">
-                GM University · Davangere
-              </div>
-              <h1
-                style={{ fontSize: 'var(--display)', textWrap: 'balance' as any }}
-                className="font-extrabold tracking-[-0.03em] text-[#F0FDF9] font-heading leading-[1.03]"
-              >
-                Hostel stay registration
-              </h1>
-              <p className="text-sm sm:text-base text-[#94ACB5] max-w-md leading-relaxed">
-                Reserve your campus accommodation for Ignitron 2K26. Verified stay allotment is generated immediately upon payment.
-              </p>
-            </div>
-
-            {/* Crisp Architectural 3-Step Rail */}
-            <div className="rounded-xl bg-[#071117]/80 border border-[#00F5B8]/15 p-4 space-y-3">
-              <div className="font-mono text-[10px] uppercase tracking-[0.16em] text-[#94ACB5]">
-                Allotment Workflow
-              </div>
-              <div className="grid grid-cols-3 gap-2 text-xs">
-                <div className="flex items-center gap-2 text-[#00F5B8] font-semibold">
-                  <span className="w-6 h-6 rounded-md bg-[#00F5B8] text-[#021713] flex items-center justify-center font-mono text-[11px] font-bold">
-                    01
-                  </span>
-                  <span>Details</span>
-                </div>
-                <div className="flex items-center gap-2 text-[#94ACB5]">
-                  <span className="w-6 h-6 rounded-md bg-[#0B1921] border border-white/10 flex items-center justify-center font-mono text-[11px]">
-                    02
-                  </span>
-                  <span>Payment</span>
-                </div>
-                <div className="flex items-center gap-2 text-[#94ACB5]">
-                  <span className="w-6 h-6 rounded-md bg-[#0B1921] border border-white/10 flex items-center justify-center font-mono text-[11px]">
-                    03
-                  </span>
-                  <span>QR Pass</span>
-                </div>
-              </div>
-            </div>
-
-            {/* Compact Accommodation Help Desk Card */}
-            <div className="rounded-xl bg-[#071117]/80 border border-[#00F5B8]/15 p-5 space-y-4">
-              <div className="flex items-center justify-between gap-2 pb-3 border-b border-white/10">
-                <div className="flex items-center gap-2 text-xs font-semibold text-[#00F5B8] uppercase tracking-wider font-mono">
-                  <HelpCircle className="w-3.5 h-3.5" />
-                  <span>Accommodation Help Desk</span>
-                </div>
-                <span className="text-[10px] font-mono text-[#94ACB5] flex items-center gap-1">
-                  <Clock className="w-3 h-3 text-[#00F5B8]" />
-                  8AM – 10PM
-                </span>
-              </div>
-
-              <div className="space-y-2.5">
-                <a
-                  href="tel:+919980745913"
-                  className="group flex items-center justify-between p-3 rounded-lg bg-[#050C10]/90 border border-white/10 hover:border-[#00F5B8]/45 transition-colors"
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => navigate(`/checkout/${unpaidPending.scanToken}`)}
+                  className="px-3.5 py-1.5 rounded-lg bg-[#F59E0B] hover:bg-[#D97706] text-[#0C1D18] font-bold text-xs transition-colors"
                 >
-                  <div className="flex items-center gap-3">
-                    <Phone className="w-4 h-4 text-[#00F5B8]" />
-                    <div>
-                      <div className="text-[10px] text-[#94ACB5] uppercase tracking-wider font-mono">Helpline &amp; WhatsApp</div>
-                      <div className="text-sm font-bold text-[#F0FDF9] font-mono tabular-nums group-hover:text-[#00F5B8] transition-colors">
-                        +91 99807 45913
-                      </div>
-                    </div>
-                  </div>
-                  <ArrowRight className="w-3.5 h-3.5 text-[#94ACB5] group-hover:text-[#00F5B8] group-hover:translate-x-0.5 transition-all" />
-                </a>
-
-                <a
-                  href="mailto:pavan.b.m1598@gmail.com?subject=Ignitron%202K26%20Hostel%20Accommodation%20Query"
-                  className="group flex items-center justify-between p-3 rounded-lg bg-[#050C10]/90 border border-white/10 hover:border-[#00F5B8]/45 transition-colors"
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <Mail className="w-4 h-4 text-[#00F5B8] flex-shrink-0" />
-                    <div className="min-w-0">
-                      <div className="text-[10px] text-[#94ACB5] uppercase tracking-wider font-mono">Official Inquiries</div>
-                      <div className="text-xs font-semibold text-[#F0FDF9] truncate group-hover:text-[#00F5B8] transition-colors">
-                        pavan.b.m1598@gmail.com
-                      </div>
-                    </div>
-                  </div>
-                  <ArrowRight className="w-3.5 h-3.5 text-[#94ACB5] flex-shrink-0 group-hover:text-[#00F5B8] group-hover:translate-x-0.5 transition-all" />
-                </a>
-
-                <div className="flex items-center gap-3 px-3 py-2 text-xs text-[#94ACB5]">
-                  <MapPin className="w-3.5 h-3.5 text-[#00F5B8] flex-shrink-0" />
-                  <span>Hostel Allocation Center · Main Campus Reception</span>
-                </div>
-              </div>
-            </div>
-          </aside>
-
-          {/* RIGHT PRIMARY INSTRUMENT COLUMN */}
-          <div className="lg:col-span-7 space-y-6">
-
-            {/* UNPAID PENDING BANNER */}
-            <AnimatePresence>
-              {unpaidPending && (
-                <motion.div
-                  initial={{ opacity: 0, height: 0 }}
-                  animate={{ opacity: 1, height: 'auto' }}
-                  exit={{ opacity: 0, height: 0 }}
-                  transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
-                  className="p-5 rounded-xl bg-[#F59E0B]/10 border border-[#F59E0B]/30 shadow-[0_4px_20px_rgba(0,0,0,0.35)] flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-                >
-                  <div className="flex items-start gap-3.5">
-                    <Clock className="w-5 h-5 text-[#F59E0B] flex-shrink-0 mt-0.5" />
-                    <div className="text-sm text-[#FCD34D]">
-                      <span className="font-semibold">You have an unpaid registration</span> ({unpaidPending.referenceId}) for{' '}
-                      <span className="font-semibold">{unpaidPending.firstName}</span>.
-                      <div className="text-xs text-[#F59E0B] mt-1">
-                        Your spot is not reserved until payment is completed.
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-2 flex-shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => navigate(`/checkout/${unpaidPending.scanToken}`)}
-                      className="px-4 py-2 rounded-lg bg-[#F59E0B] hover:bg-[#D97706] text-[#0C1D18] font-bold text-xs shadow-soft transition-all"
-                    >
-                      Resume payment
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setUnpaidPending(null)}
-                      className="px-3 py-2 rounded-lg text-[#FCD34D] hover:bg-[#F59E0B]/20 text-xs font-medium transition-colors"
-                    >
-                      Start fresh
-                    </button>
-                  </div>
-                </motion.div>
-              )}
-            </AnimatePresence>
-
-            {/* REGISTRATION FORM INSTRUMENT */}
-            <TiltCard className="p-5 sm:p-8 relative overflow-hidden">
-              {/* Subtle Faded GM University Crest Watermark (Top Right) */}
-              <img
-                src="/gmu-logo.png"
-                alt=""
-                aria-hidden="true"
-                className="pointer-events-none select-none absolute -right-14 -top-14 w-64 sm:w-72 opacity-[0.025] object-contain"
-              />
-
-              <form onSubmit={handleSubmit} className="relative z-10 space-y-6">
-
-                {/* Registration Mode Selector: Individual vs Team */}
-                <div className="space-y-2 pb-2">
-                  <div className="flex items-center justify-between">
-                    <label className="block text-[11px] font-mono font-semibold text-[#94ACB5] uppercase tracking-[0.14em]">
-                      01 / Select Booking Type
-                    </label>
-                    <span className="text-[11px] font-mono text-[#00F5B8]">
-                      ₹{settings.per_night_fee} / night
-                    </span>
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-1.5 rounded-xl bg-[#040E12]/80 backdrop-blur-md border border-[#00F5B8]/20">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setIsTeamMode(false);
-                        setTeammates([]);
-                      }}
-                      className={`group flex items-center gap-3 p-3 rounded-lg text-left transition-all duration-200 cursor-pointer active:scale-[0.98] ${
-                        !isTeamMode
-                          ? 'bg-gradient-to-r from-[#00F5B8] to-[#00C49F] text-[#021713] shadow-[0_0_24px_rgba(0,245,184,0.35)] font-semibold'
-                          : 'text-[#9FB9C1] hover:text-[#F0FDF9] hover:bg-[#071820] border border-transparent hover:border-[#00F5B8]/25'
-                      }`}
-                    >
-                      <div className={`p-2 rounded-md ${!isTeamMode ? 'bg-[#021713]/15 text-[#021713]' : 'bg-[#0B1E26] text-[#00F5B8]'}`}>
-                        <User className="w-4 h-4" />
-                      </div>
-                  <div>
-                    <div className="text-xs sm:text-sm font-bold">Individual Stay</div>
-                    <div className={`text-[11px] ${!isTeamMode ? 'text-[#021713]/80' : 'text-[#5A7E88]'}`}>
-                      Single pass &amp; QR code
-                    </div>
-                  </div>
+                  Resume payment
                 </button>
-
                 <button
                   type="button"
                   onClick={() => {
-                    setIsTeamMode(true);
-                    if (teammates.length === 0) {
-                      addTeammate();
-                    }
+                    setUnpaidPending(null);
+                    try { localStorage.removeItem('ignitron_last_checkout'); } catch {}
                   }}
-                  className={`group flex items-center gap-3 p-3 rounded-lg text-left transition-all duration-200 cursor-pointer active:scale-[0.98] ${
-                    isTeamMode
-                      ? 'bg-gradient-to-r from-[#00F5B8] to-[#00C49F] text-[#021713] shadow-[0_0_28px_rgba(0,245,184,0.4),0_4px_16px_rgba(0,0,0,0.5)] font-semibold scale-[1.01]'
-                      : 'text-[#9FB9C1] hover:text-[#F0FDF9] hover:bg-[#071820] hover:border hover:border-[#00F5B8]/30 hover:shadow-[0_0_16px_rgba(0,245,184,0.1)] hover:-translate-y-0.5 border border-transparent'
-                  }`}
+                  className="px-2.5 py-1.5 rounded-lg text-[#FCD34D] hover:bg-[#F59E0B]/20 text-xs transition-colors"
                 >
-                  <div className={`p-2 rounded-md transition-transform duration-200 ${isTeamMode ? 'bg-[#021713]/15 text-[#021713]' : 'bg-[#0B1E26] text-[#00F5B8] group-hover:scale-110'}`}>
-                    <Users className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <div className="text-xs sm:text-sm font-bold">Team / Group Stay</div>
-                    <div className={`text-[11px] ${isTeamMode ? 'text-[#021713]/80' : 'text-[#5A7E88]'}`}>
-                      Separate passes &amp; QRs for each member
-                    </div>
-                  </div>
+                  Dismiss
                 </button>
               </div>
-            </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
 
-            <div className="text-left border-b border-[#00F5B8]/15 pb-4 flex items-center justify-between">
-              <div>
-                <h2 className="text-xl font-bold text-[#F0FDF9] font-heading tracking-tight flex items-center gap-2">
-                  <span>{isTeamMode ? 'Participant 1 (Team Leader)' : 'Participant details'}</span>
-                  {isTeamMode && (
-                    <span className="font-mono text-[10px] uppercase font-bold px-2 py-0.5 rounded bg-[#00F5B8]/15 text-[#00F5B8] border border-[#00F5B8]/30 shadow-[0_0_8px_rgba(0,245,184,0.25)]">
-                      Primary Contact
-                    </span>
-                  )}
-                </h2>
-                <p className="text-xs text-[#9FB9C1] mt-1">
-                  {isTeamMode 
-                    ? 'Fill the team leader details first. You can add as many teammates as you want below.'
-                    : 'All accommodation is allocated individually per participant.'}
-                </p>
-              </div>
-            </div>
+        {/* UNIFIED ARCHITECTURAL BOOKING CARD */}
+        <motion.div
+          initial={{ opacity: 0, y: 14 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
+          className="relative rounded-3xl bg-[#061015]/88 backdrop-blur-md border border-white/[0.12] shadow-[0_24px_80px_rgba(0,0,0,0.75)] overflow-hidden grid grid-cols-1 lg:grid-cols-12 before:pointer-events-none before:absolute before:inset-x-0 before:top-0 before:h-px before:bg-gradient-to-r before:from-transparent before:via-[#00F5B8]/45 before:to-transparent before:z-20"
+        >
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-              {/* Full Name */}
-              <div className="sm:col-span-2 space-y-1.5">
-                <label className="block text-[13px] font-medium text-[#F0FDF9]">
-                  Full name (as per student or government ID) *
-                </label>
-                <div className="relative group">
-                  <User className="w-4 h-4 text-[#94ACB5] group-focus-within:text-[#00F5B8] transition-colors duration-200 absolute left-3.5 top-3.5 pointer-events-none" />
-                  <input
-                    type="text"
-                    required
-                    value={fullName}
-                    onChange={(e) => setFullName(e.target.value)}
-                    placeholder="e.g. Aravind Swaminathan"
-                    className="w-full h-11 pl-10 pr-4 rounded-lg border border-[#00F5B8]/20 bg-[#051117]/85 backdrop-blur-md text-[#F0FDF9] placeholder:text-[#5A7E88] hover:border-[#00F5B8]/45 hover:bg-[#071720] focus:border-[#00F5B8] focus:ring-2 focus:ring-[#00F5B8]/30 focus:shadow-[0_0_18px_rgba(0,245,184,0.2)] focus:outline-none text-sm transition-all duration-200"
-                  />
-                </div>
-              </div>
-
-              {/* Mobile Phone (+91 Indian format) */}
-              <div className="space-y-1.5">
-                <label className="block text-[13px] font-medium text-[#F0FDF9]">
-                  Mobile number *
-                </label>
-                <div className="relative group">
-                  <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center text-xs font-semibold text-[#94ACB5] group-focus-within:text-[#00F5B8] select-none transition-colors duration-200">
-                    +91
-                  </span>
-                  <input
-                    type="tel"
-                    required
-                    value={phone}
-                    onBlur={(e) => checkPending(e.target.value)}
-                    onChange={(e) => setPhone(e.target.value)}
-                    placeholder="98401 23456"
-                    className="w-full h-11 pl-12 pr-4 rounded-lg border border-[#00F5B8]/20 bg-[#051117]/85 backdrop-blur-md text-[#F0FDF9] placeholder:text-[#5A7E88] hover:border-[#00F5B8]/45 hover:bg-[#071720] focus:border-[#00F5B8] focus:ring-2 focus:ring-[#00F5B8]/30 focus:shadow-[0_0_18px_rgba(0,245,184,0.2)] focus:outline-none text-sm transition-all duration-200"
-                  />
-                </div>
-              </div>
-
-              {/* Email Address */}
-              <div className="space-y-1.5">
-                <label className="block text-[13px] font-medium text-[#F0FDF9]">
-                  Email address *
-                </label>
-                <input
-                  type="email"
-                  required
-                  value={email}
-                  onBlur={(e) => checkPending(e.target.value)}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="name@college.ac.in"
-                  className="w-full h-11 px-4 rounded-lg border border-[#00F5B8]/20 bg-[#051117]/85 backdrop-blur-md text-[#F0FDF9] placeholder:text-[#5A7E88] hover:border-[#00F5B8]/45 hover:bg-[#071720] focus:border-[#00F5B8] focus:ring-2 focus:ring-[#00F5B8]/30 focus:shadow-[0_0_18px_rgba(0,245,184,0.2)] focus:outline-none text-sm transition-all duration-200"
-                />
-              </div>
-
-              {/* Gender (For hostel block segregation: strictly Male or Female) */}
-              <div className="space-y-1.5">
-                <label className="block text-[13px] font-medium text-[#F0FDF9]">
-                  Gender (for block allotment) *
-                </label>
-                <select
-                  value={gender}
-                  onChange={(e) => setGender(e.target.value)}
-                  className="appearance-none w-full h-11 px-3.5 rounded-lg border border-[#00F5B8]/20 bg-[#051117]/85 backdrop-blur-md text-[#F0FDF9] hover:border-[#00F5B8]/45 hover:bg-[#071720] focus:border-[#00F5B8] focus:ring-2 focus:ring-[#00F5B8]/30 focus:shadow-[0_0_18px_rgba(0,245,184,0.2)] focus:outline-none text-sm transition-all duration-200"
-                >
-                  <option value="Male">Male (Boys Hostel Block)</option>
-                  <option value="Female">Female (Girls Hostel Block)</option>
-                </select>
-              </div>
-
-              {/* College / Organisation */}
-              <div className="space-y-1.5">
-                <label className="block text-[13px] font-medium text-[#F0FDF9]">
-                  College or organisation *
-                </label>
-                <div className="relative group">
-                  <Building className="w-4 h-4 text-[#94ACB5] group-focus-within:text-[#00F5B8] transition-colors duration-200 absolute left-3.5 top-3.5 pointer-events-none" />
-                  <input
-                    type="text"
-                    required
-                    value={collegeOrOrg}
-                    onChange={(e) => setCollegeOrOrg(e.target.value)}
-                    placeholder="e.g. IIT Madras"
-                    className="w-full h-11 pl-10 pr-4 rounded-lg border border-[#00F5B8]/20 bg-[#051117]/85 backdrop-blur-md text-[#F0FDF9] placeholder:text-[#5A7E88] hover:border-[#00F5B8]/45 hover:bg-[#071720] focus:border-[#00F5B8] focus:ring-2 focus:ring-[#00F5B8]/30 focus:shadow-[0_0_18px_rgba(0,245,184,0.2)] focus:outline-none text-sm transition-all duration-200"
-                  />
-                </div>
-              </div>
-
-              {/* Emergency Contact */}
-              <div className="sm:col-span-2 space-y-1.5">
-                <label className="block text-[13px] font-medium text-[#F0FDF9]">
-                  Emergency contact (name &amp; phone) *
-                </label>
-                <div className="relative group">
-                  <ShieldAlert className="w-4 h-4 text-[#94ACB5] group-focus-within:text-[#00F5B8] transition-colors duration-200 absolute left-3.5 top-3.5 pointer-events-none" />
-                  <input
-                    type="text"
-                    required
-                    value={emergencyContact}
-                    onChange={(e) => setEmergencyContact(e.target.value)}
-                    placeholder="e.g. Father: +91 98401 99999"
-                    className="w-full h-11 pl-10 pr-4 rounded-lg border border-[#00F5B8]/20 bg-[#051117]/85 backdrop-blur-md text-[#F0FDF9] placeholder:text-[#5A7E88] hover:border-[#00F5B8]/45 hover:bg-[#071720] focus:border-[#00F5B8] focus:ring-2 focus:ring-[#00F5B8]/30 focus:shadow-[0_0_18px_rgba(0,245,184,0.2)] focus:outline-none text-sm transition-all duration-200"
-                  />
-                </div>
-              </div>
-            </div>
-
-            {/* DYNAMIC TEAMMATES SECTION (When Team Mode is Active) */}
-            {isTeamMode && (
-              <div className="pt-6 border-t border-[#00F5B8]/15 space-y-5">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <h3 className="text-base font-bold text-[#F0FDF9] flex items-center gap-2 font-heading tracking-tight">
-                      <Users className="w-4 h-4 text-[#00F5B8]" />
-                      <span>Teammates ({teammates.length})</span>
-                    </h3>
-                    <p className="text-xs text-[#9FB9C1] mt-0.5">
-                      Each teammate gets their own unique Reference ID, personal QR code, and email notification.
-                    </p>
+          {/* LEFT PANEL: THE STAY DOSSIER & ITINERARY SUMMARY (5 COLS) */}
+          <div className="relative overflow-hidden lg:col-span-5 bg-[#03090C]/75 p-6 sm:p-8 flex flex-col justify-between border-b lg:border-b-0 lg:border-r border-white/10 space-y-8">
+            {/* Subtle IGNITRON Watermark */}
+            <img
+              src="/ignitron-2k26-logo.png"
+              alt=""
+              aria-hidden="true"
+              className="pointer-events-none select-none absolute -right-8 -bottom-4 w-56 opacity-[0.045] object-contain"
+            />
+            <div className="relative z-10 space-y-6">
+              
+              {/* Institution Identity Lockup */}
+              <div className="space-y-3">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3">
+                    <img src="/gmu-logo.png" alt="GM University" className="h-9 w-auto object-contain" />
+                    <span className="h-5 w-px bg-white/15" />
+                    <img src="/ignitron-2k26-logo.png" alt="IGNITRON 2K26" className="h-6 w-auto object-contain" />
                   </div>
+                  <div
+                    className="w-10 h-10 rounded-xl overflow-hidden border border-[#00F5B8]/35 bg-[#03090C] shadow-[0_0_16px_rgba(0,245,184,0.18)] flex-shrink-0"
+                    title="IGNITRON 2K26 Mascot"
+                  >
+                    <img
+                      src="/celebi-mascot.jpg"
+                      alt="IGNITRON 2K26 Mascot"
+                      className="w-full h-full object-cover scale-110"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#F0FDF9] font-heading">
+                    Hostel Accommodation
+                  </h1>
+                  <p className="text-xs text-[#94ACB5] mt-1 leading-relaxed text-pretty">
+                    Official room allotment for IGNITRON 2K26 delegates. Verified check-in pass issued upon booking.
+                  </p>
+                </div>
+              </div>
+
+              {/* Total Live Tariff Amount */}
+              <div className="p-4 rounded-2xl bg-[#061318] border border-white/[0.08] space-y-1">
+                <div className="flex items-center justify-between text-[11px] text-[#7E9DA7] uppercase tracking-wider font-medium">
+                  <span>Total Payable</span>
+                  <span className="text-[#00F5B8] font-sans font-semibold text-xs tracking-normal">₹{settings.per_night_fee} / night</span>
+                </div>
+                <div className="text-3xl sm:text-4xl font-extrabold text-[#00F5B8] font-mono tracking-tight">
+                  <CountUp value={grandTotal} isCurrency />
+                </div>
+                <div className="text-[11px] text-[#7E9DA7] pt-1">
+                  {safeNights} night{safeNights === 1 ? '' : 's'} &bull; {totalMembersCount} guest{totalMembersCount === 1 ? '' : 's'}
+                </div>
+              </div>
+
+              {/* Itinerary Specs */}
+              <div className="space-y-2.5 text-xs">
+                <div className="flex justify-between py-1.5 border-b border-white/[0.06] text-[#94ACB5]">
+                  <span>Stay Window</span>
+                  <span className="text-[#F0FDF9] font-medium font-mono tabular-nums">
+                    {checkInDate} &rarr; {checkOutDate}
+                  </span>
+                </div>
+                <div className="flex justify-between py-1.5 border-b border-white/[0.06] text-[#94ACB5]">
+                  <span>Duration</span>
+                  <span className="text-[#F0FDF9] font-medium">
+                    {safeNights} Night{safeNights === 1 ? '' : 's'}
+                  </span>
+                </div>
+                <div className="flex justify-between py-1.5 border-b border-white/[0.06] text-[#94ACB5]">
+                  <span>Block Allotment</span>
+                  <span className="text-[#00F5B8] font-medium">
+                    {gender === 'Male' ? 'Boys Hostel Block' : 'Girls Hostel Block'}
+                  </span>
+                </div>
+                <div className="flex justify-between py-1.5 text-[#94ACB5]">
+                  <span>Rate Scheme</span>
+                  <span className="text-[#F0FDF9] font-medium">
+                    {safeNights}n &times; ₹{settings.per_night_fee} &times; {totalMembersCount}p
+                  </span>
+                </div>
+              </div>
+
+            </div>
+
+            {/* Helpline Footer in Dossier */}
+            <div className="relative z-10 pt-4 border-t border-white/10 space-y-1.5 text-xs text-[#7E9DA7]">
+              <div className="flex items-center justify-between">
+                <span className="text-[#94ACB5] font-medium">Hostel Allocation Desk</span>
+                <span className="font-mono text-[11px]">8AM – 10PM</span>
+              </div>
+              <div className="flex items-center justify-between text-[#F0FDF9]">
+                <a href="tel:+919980745913" className="hover:text-[#00F5B8] transition-colors font-mono">
+                  +91 99807 45913
+                </a>
+                <a href="mailto:pavan.b.m1598@gmail.com" className="hover:text-[#00F5B8] transition-colors text-[11px]">
+                  Email desk &rarr;
+                </a>
+              </div>
+            </div>
+
+          </div>
+
+          {/* RIGHT PANEL: THE SEAMLESS BOOKING FORM (7 COLS) */}
+          <div className="lg:col-span-7 p-6 sm:p-8">
+            <form onSubmit={handleSubmit} className="space-y-6">
+
+              {/* Form Title & Stay Mode Pill Toggle */}
+              <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold text-[#7E9DA7] uppercase tracking-wider">
+                    Registration Type
+                  </span>
+                  <span className="text-[11px] font-mono text-[#00F5B8]">
+                    ₹{settings.per_night_fee} / person / night
+                  </span>
+                </div>
+
+                {/* Smooth Spring Segmented Slider */}
+                <div className="grid grid-cols-2 p-1 rounded-xl bg-[#03090C]/90 border border-white/10 gap-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsTeamMode(false);
+                      setTeammates([]);
+                    }}
+                    className={`relative py-2 px-3 rounded-lg text-xs font-medium flex items-center justify-center gap-2 transition-colors cursor-pointer ${
+                      !isTeamMode ? 'text-[#F0FDF9] font-semibold' : 'text-[#7E9DA7] hover:text-[#F0FDF9]'
+                    }`}
+                  >
+                    {!isTeamMode && (
+                      <motion.span
+                        layoutId="stayModePill"
+                        transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+                        className="absolute inset-0 rounded-lg bg-white/10 border border-white/15 shadow-sm"
+                      />
+                    )}
+                    <User className="w-3.5 h-3.5 text-[#00F5B8] relative z-10" />
+                    <span className="relative z-10">Individual Stay</span>
+                  </button>
 
                   <button
                     type="button"
-                    onClick={addTeammate}
-                    className="inline-flex items-center gap-1.5 py-2 px-3 text-xs font-semibold rounded-lg bg-[#00F5B8]/10 text-[#00F5B8] border border-[#00F5B8]/30 hover:bg-[#00F5B8]/20 hover:border-[#00F5B8]/60 hover:shadow-[0_0_16px_rgba(0,245,184,0.2)] hover:-translate-y-0.5 active:translate-y-0 transition-all duration-200"
+                    onClick={() => {
+                      setIsTeamMode(true);
+                      if (teammates.length === 0) {
+                        addTeammate();
+                      }
+                    }}
+                    className={`relative py-2 px-3 rounded-lg text-xs font-medium flex items-center justify-center gap-2 transition-colors cursor-pointer ${
+                      isTeamMode ? 'text-[#F0FDF9] font-semibold' : 'text-[#7E9DA7] hover:text-[#F0FDF9]'
+                    }`}
                   >
-                    <UserPlus className="w-3.5 h-3.5" />
-                    <span>+ Add Teammate</span>
+                    {isTeamMode && (
+                      <motion.span
+                        layoutId="stayModePill"
+                        transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+                        className="absolute inset-0 rounded-lg bg-white/10 border border-white/15 shadow-sm"
+                      />
+                    )}
+                    <Users className="w-3.5 h-3.5 text-[#00F5B8] relative z-10" />
+                    <span className="relative z-10">Team / Group</span>
                   </button>
                 </div>
+              </div>
 
-                {teammates.length === 0 ? (
-                  <div className="p-6 rounded-xl border border-dashed border-[#00F5B8]/25 bg-[#051117]/60 text-center space-y-3">
-                    <p className="text-xs text-[#9FB9C1]">
-                      No additional teammates added yet. Click below to add your first teammate.
-                    </p>
+              {/* Participant 1 Fields */}
+              <div className="space-y-4 pt-1">
+                <div className="text-xs font-semibold text-[#7E9DA7] uppercase tracking-wider">
+                  {isTeamMode ? 'Primary Contact (Participant 1)' : 'Guest Information'}
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  {/* Full Name */}
+                  <div className="sm:col-span-2 space-y-1.5">
+                    <label className="block text-xs font-medium text-[#F0FDF9]">
+                      Full name (as per official ID) *
+                    </label>
+                    <div className="relative">
+                      <User className="w-4 h-4 text-[#7E9DA7] absolute left-3.5 top-3.5 pointer-events-none z-10" />
+                      <input
+                        type="text"
+                        required
+                        value={fullName}
+                        onChange={(e) => setFullName(e.target.value)}
+                        placeholder="e.g. Aravind Swaminathan"
+                        className="w-full h-11 pl-10 pr-4 rounded-xl border border-white/10 bg-[#03090C] text-[#F0FDF9] placeholder:text-[#7E9DA7] focus:border-[#00F5B8] focus:ring-1 focus:ring-[#00F5B8] focus:outline-none text-sm transition-colors"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Phone */}
+                  <div className="space-y-1.5">
+                    <label className="block text-xs font-medium text-[#F0FDF9]">
+                      Mobile number *
+                    </label>
+                    <div className="relative">
+                      <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center text-xs font-semibold text-[#7E9DA7] select-none z-10">
+                        +91
+                      </span>
+                      <input
+                        type="tel"
+                        required
+                        value={phone}
+                        onBlur={(e) => checkPending(e.target.value)}
+                        onChange={(e) => setPhone(e.target.value)}
+                        placeholder="98401 23456"
+                        className="w-full h-11 pl-12 pr-4 rounded-xl border border-white/10 bg-[#03090C] text-[#F0FDF9] placeholder:text-[#7E9DA7] focus:border-[#00F5B8] focus:ring-1 focus:ring-[#00F5B8] focus:outline-none text-sm transition-colors"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Email */}
+                  <div className="space-y-1.5">
+                    <label className="block text-xs font-medium text-[#F0FDF9]">
+                      Email address (for QR pass) *
+                    </label>
+                    <div className="relative">
+                      <Mail className="w-4 h-4 text-[#7E9DA7] absolute left-3.5 top-3.5 pointer-events-none z-10" />
+                      <input
+                        type="email"
+                        required
+                        value={email}
+                        onBlur={(e) => checkPending(e.target.value)}
+                        onChange={(e) => setEmail(e.target.value)}
+                        placeholder="name@college.ac.in"
+                        className="w-full h-11 pl-10 pr-4 rounded-xl border border-white/10 bg-[#03090C] text-[#F0FDF9] placeholder:text-[#7E9DA7] focus:border-[#00F5B8] focus:ring-1 focus:ring-[#00F5B8] focus:outline-none text-sm transition-colors"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Hostel Block (Gender) — Subtle Radio Chips */}
+                  <div className="space-y-1.5">
+                    <label className="block text-xs font-medium text-[#F0FDF9]">
+                      Hostel Block *
+                    </label>
+                    <div className="grid grid-cols-2 gap-2 h-11">
+                      <button
+                        type="button"
+                        onClick={() => setGender('Male')}
+                        className={`h-11 px-3 rounded-xl border text-xs font-medium flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                          gender === 'Male'
+                            ? 'bg-[#00F5B8]/12 text-[#F0FDF9] border-[#00F5B8] font-semibold'
+                            : 'bg-[#03090C] text-[#7E9DA7] border-white/10 hover:border-white/20 hover:text-[#F0FDF9]'
+                        }`}
+                      >
+                        <span className={`w-1.5 h-1.5 rounded-full ${gender === 'Male' ? 'bg-[#00F5B8]' : 'bg-white/20'}`} />
+                        <span>Boys Block</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setGender('Female')}
+                        className={`h-11 px-3 rounded-xl border text-xs font-medium flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                          gender === 'Female'
+                            ? 'bg-[#00F5B8]/12 text-[#F0FDF9] border-[#00F5B8] font-semibold'
+                            : 'bg-[#03090C] text-[#7E9DA7] border-white/10 hover:border-white/20 hover:text-[#F0FDF9]'
+                        }`}
+                      >
+                        <span className={`w-1.5 h-1.5 rounded-full ${gender === 'Female' ? 'bg-[#00F5B8]' : 'bg-white/20'}`} />
+                        <span>Girls Block</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* College / Organization */}
+                  <div className="space-y-1.5">
+                    <label className="block text-xs font-medium text-[#F0FDF9]">
+                      College or organization *
+                    </label>
+                    <div className="relative">
+                      <Building className="w-4 h-4 text-[#7E9DA7] absolute left-3.5 top-3.5 pointer-events-none z-10" />
+                      <input
+                        type="text"
+                        required
+                        value={collegeOrOrg}
+                        onChange={(e) => setCollegeOrOrg(e.target.value)}
+                        placeholder="e.g. IIT Madras"
+                        className="w-full h-11 pl-10 pr-4 rounded-xl border border-white/10 bg-[#03090C] text-[#F0FDF9] placeholder:text-[#7E9DA7] focus:border-[#00F5B8] focus:ring-1 focus:ring-[#00F5B8] focus:outline-none text-sm transition-colors"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Emergency Contact */}
+                  <div className="sm:col-span-2 space-y-1.5">
+                    <label className="block text-xs font-medium text-[#F0FDF9]">
+                      Emergency contact (Parent / Faculty / Guardian)
+                    </label>
+                    <div className="relative">
+                      <Phone className="w-4 h-4 text-[#7E9DA7] absolute left-3.5 top-3.5 pointer-events-none z-10" />
+                      <input
+                        type="text"
+                        value={emergencyContact}
+                        onChange={(e) => setEmergencyContact(e.target.value)}
+                        placeholder="Guardian name & 10-digit mobile"
+                        className="w-full h-11 pl-10 pr-4 rounded-xl border border-white/10 bg-[#03090C] text-[#F0FDF9] placeholder:text-[#7E9DA7] focus:border-[#00F5B8] focus:ring-1 focus:ring-[#00F5B8] focus:outline-none text-sm transition-colors"
+                      />
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Stay Dates Fieldset */}
+              <div className="space-y-4 pt-1">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold text-[#7E9DA7] uppercase tracking-wider">
+                    Dates of Stay
+                  </span>
+                  {safeNights > 0 && (
+                    <span className="text-xs font-semibold text-[#00F5B8] font-mono">
+                      {safeNights} Night{safeNights === 1 ? '' : 's'} Selected
+                    </span>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="space-y-1.5">
+                    <label className="block text-xs font-medium text-[#F0FDF9]">Check-in Date *</label>
+                    <input
+                      type="date"
+                      required
+                      min={today}
+                      value={checkInDate}
+                      onChange={(e) => setCheckInDate(e.target.value)}
+                      className="w-full h-11 px-3.5 rounded-xl border border-white/10 bg-[#03090C] text-[#F0FDF9] text-sm focus:border-[#00F5B8] focus:outline-none"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="block text-xs font-medium text-[#F0FDF9]">Check-out Date *</label>
+                    <input
+                      type="date"
+                      required
+                      min={checkInDate || today}
+                      value={checkOutDate}
+                      onChange={(e) => setCheckOutDate(e.target.value)}
+                      className="w-full h-11 px-3.5 rounded-xl border border-white/10 bg-[#03090C] text-[#F0FDF9] text-sm focus:border-[#00F5B8] focus:outline-none"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Teammates List (If Team Mode) */}
+              {isTeamMode && (
+                <div className="space-y-4 pt-2 border-t border-white/10">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <div className="text-xs font-semibold text-[#F0FDF9]">
+                        Additional Teammates ({teammates.length})
+                      </div>
+                      <div className="text-[11px] text-[#7E9DA7]">
+                        Separate digital pass and QR generated for each person.
+                      </div>
+                    </div>
                     <button
                       type="button"
                       onClick={addTeammate}
-                      className="btn-primary inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-lg"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-[#00F5B8] text-xs font-semibold border border-white/10 transition-colors"
                     >
                       <UserPlus className="w-3.5 h-3.5" />
                       <span>+ Add Teammate</span>
                     </button>
                   </div>
-                ) : (
-                  <div className="space-y-4">
+
+                  <div className="space-y-3">
                     {teammates.map((tm, index) => (
                       <div
                         key={tm.id}
-                        className="p-4 sm:p-5 rounded-xl bg-[#061419]/80 backdrop-blur-xl border border-[#00F5B8]/20 shadow-[0_4px_24px_rgba(0,0,0,0.5)] hover:border-[#00F5B8]/40 hover:shadow-[0_8px_30px_rgba(0,0,0,0.6),0_0_20px_rgba(0,245,184,0.08)] transition-all duration-200 relative space-y-4"
+                        className="p-4 rounded-xl bg-[#03090C] border border-white/10 space-y-3 text-xs"
                       >
-                        <div className="flex items-center justify-between pb-3 border-b border-[#00F5B8]/15">
-                          <div className="flex items-center gap-2">
-                            <span className="w-6 h-6 rounded-md bg-[#00F5B8]/15 text-[#00F5B8] border border-[#00F5B8]/30 flex items-center justify-center text-xs font-bold font-mono shadow-[0_0_8px_rgba(0,245,184,0.25)]">
-                              {index + 2}
-                            </span>
-                            <span className="text-xs font-bold text-[#F0FDF9]">
-                              Teammate #{index + 2}
-                            </span>
-                          </div>
-
+                        <div className="flex items-center justify-between border-b border-white/[0.06] pb-2">
+                          <span className="font-bold text-[#00F5B8]">Teammate #{index + 2}</span>
                           <button
                             type="button"
                             onClick={() => removeTeammate(index)}
-                            className="group inline-flex items-center gap-1.5 text-xs text-[#F87171] hover:text-[#EF4444] px-2.5 py-1 rounded-md hover:bg-[#EF4444]/15 hover:shadow-[0_0_12px_rgba(239,68,68,0.25)] border border-transparent hover:border-[#EF4444]/30 transition-all duration-200"
-                            title="Remove teammate"
+                            className="text-[#F87171] hover:text-[#EF4444] inline-flex items-center gap-1"
                           >
-                            <Trash2 className="w-3.5 h-3.5 transition-transform group-hover:scale-110" />
-                            <span className="text-[11px] font-medium">Remove</span>
+                            <Trash2 className="w-3.5 h-3.5" />
+                            <span>Remove</span>
                           </button>
                         </div>
 
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                          {/* Teammate Name */}
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                           <div className="sm:col-span-2 space-y-1">
-                            <label className="block text-xs font-medium text-[#F0FDF9]">
-                              Full name *
-                            </label>
+                            <label className="text-[11px] text-[#94ACB5]">Full Name *</label>
                             <input
                               type="text"
                               required
                               value={tm.fullName}
                               onChange={(e) => updateTeammate(index, 'fullName', e.target.value)}
                               placeholder="Teammate full name"
-                              className="w-full h-10 px-3.5 rounded-lg border border-[#00F5B8]/20 bg-[#051117]/85 backdrop-blur-md text-[#F0FDF9] placeholder:text-[#5A7E88] hover:border-[#00F5B8]/40 hover:bg-[#071720] focus:border-[#00F5B8] focus:ring-2 focus:ring-[#00F5B8]/30 focus:shadow-[0_0_16px_rgba(0,245,184,0.2)] focus:outline-none text-xs transition-all duration-200"
+                              className="w-full h-10 px-3 rounded-lg border border-white/10 bg-[#061015] text-[#F0FDF9] text-xs focus:border-[#00F5B8] focus:outline-none"
                             />
                           </div>
 
-                          {/* Teammate Phone */}
                           <div className="space-y-1">
-                            <label className="block text-xs font-medium text-[#F0FDF9]">
-                              Mobile number *
-                            </label>
-                            <div className="relative group">
-                              <span className="absolute inset-y-0 left-0 pl-3 flex items-center text-[11px] font-semibold text-[#5A7E88] group-focus-within:text-[#00F5B8] select-none transition-colors duration-200">
-                                +91
-                              </span>
-                              <input
-                                type="tel"
-                                required
-                                value={tm.phone}
-                                onChange={(e) => updateTeammate(index, 'phone', e.target.value)}
-                                placeholder="98401 00000"
-                                className="w-full h-10 pl-11 pr-3 rounded-lg border border-[#00F5B8]/20 bg-[#051117]/85 backdrop-blur-md text-[#F0FDF9] placeholder:text-[#5A7E88] hover:border-[#00F5B8]/40 hover:bg-[#071720] focus:border-[#00F5B8] focus:ring-2 focus:ring-[#00F5B8]/30 focus:shadow-[0_0_16px_rgba(0,245,184,0.2)] focus:outline-none text-xs transition-all duration-200"
-                              />
-                            </div>
+                            <label className="text-[11px] text-[#94ACB5]">Mobile Number *</label>
+                            <input
+                              type="tel"
+                              required
+                              value={tm.phone}
+                              onChange={(e) => updateTeammate(index, 'phone', e.target.value)}
+                              placeholder="10-digit mobile"
+                              className="w-full h-10 px-3 rounded-lg border border-white/10 bg-[#061015] text-[#F0FDF9] text-xs focus:border-[#00F5B8] focus:outline-none"
+                            />
                           </div>
 
-                          {/* Teammate Email */}
                           <div className="space-y-1">
-                            <label className="block text-xs font-medium text-[#F0FDF9]">
-                              Email address (for pass &amp; QR) *
-                            </label>
+                            <label className="text-[11px] text-[#94ACB5]">Email Address *</label>
                             <input
                               type="email"
                               required
                               value={tm.email}
                               onChange={(e) => updateTeammate(index, 'email', e.target.value)}
                               placeholder="teammate@college.ac.in"
-                              className="w-full h-10 px-3.5 rounded-lg border border-[#00F5B8]/20 bg-[#051117]/85 backdrop-blur-md text-[#F0FDF9] placeholder:text-[#5A7E88] hover:border-[#00F5B8]/40 hover:bg-[#071720] focus:border-[#00F5B8] focus:ring-2 focus:ring-[#00F5B8]/30 focus:shadow-[0_0_16px_rgba(0,245,184,0.2)] focus:outline-none text-xs transition-all duration-200"
+                              className="w-full h-10 px-3 rounded-lg border border-white/10 bg-[#061015] text-[#F0FDF9] text-xs focus:border-[#00F5B8] focus:outline-none"
                             />
                           </div>
 
-                          {/* Teammate Gender */}
                           <div className="space-y-1">
-                            <label className="block text-xs font-medium text-[#F0FDF9]">
-                              Gender (hostel block) *
-                            </label>
-                            <select
-                              value={tm.gender}
-                              onChange={(e) => updateTeammate(index, 'gender', e.target.value as 'Male' | 'Female')}
-                              className="w-full h-10 px-3.5 rounded-lg border border-[#00F5B8]/20 bg-[#051117]/85 backdrop-blur-md text-[#F0FDF9] hover:border-[#00F5B8]/40 hover:bg-[#071720] focus:border-[#00F5B8] focus:ring-2 focus:ring-[#00F5B8]/30 focus:shadow-[0_0_16px_rgba(0,245,184,0.2)] focus:outline-none text-xs transition-all duration-200"
-                            >
-                              <option value="Male">Male (Boys Hostel Block)</option>
-                              <option value="Female">Female (Girls Hostel Block)</option>
-                            </select>
+                            <label className="text-[11px] text-[#94ACB5]">Hostel Block *</label>
+                            <div className="grid grid-cols-2 gap-1.5 h-10">
+                              <button
+                                type="button"
+                                onClick={() => updateTeammate(index, 'gender', 'Male')}
+                                className={`h-10 px-2 rounded-lg border text-xs font-medium flex items-center justify-center transition-all ${
+                                  tm.gender === 'Male'
+                                    ? 'bg-[#00F5B8]/15 text-[#F0FDF9] border-[#00F5B8]'
+                                    : 'bg-[#061015] text-[#7E9DA7] border-white/10'
+                                }`}
+                              >
+                                Boys
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => updateTeammate(index, 'gender', 'Female')}
+                                className={`h-10 px-2 rounded-lg border text-xs font-medium flex items-center justify-center transition-all ${
+                                  tm.gender === 'Female'
+                                    ? 'bg-[#00F5B8]/15 text-[#F0FDF9] border-[#00F5B8]'
+                                    : 'bg-[#061015] text-[#7E9DA7] border-white/10'
+                                }`}
+                              >
+                                Girls
+                              </button>
+                            </div>
                           </div>
 
-                          {/* Teammate Emergency Contact */}
                           <div className="space-y-1">
-                            <label className="block text-xs font-medium text-[#F0FDF9]">
-                              Emergency contact
-                            </label>
+                            <label className="text-[11px] text-[#94ACB5]">Emergency Contact</label>
                             <input
                               type="text"
                               value={tm.emergencyContact}
                               onChange={(e) => updateTeammate(index, 'emergencyContact', e.target.value)}
-                              placeholder="Parent / Guardian phone"
-                              className="w-full h-10 px-3.5 rounded-lg border border-[#00F5B8]/20 bg-[#051117]/85 backdrop-blur-md text-[#F0FDF9] placeholder:text-[#5A7E88] hover:border-[#00F5B8]/40 hover:bg-[#071720] focus:border-[#00F5B8] focus:ring-2 focus:ring-[#00F5B8]/30 focus:shadow-[0_0_16px_rgba(0,245,184,0.2)] focus:outline-none text-xs transition-all duration-200"
+                              placeholder="Guardian phone"
+                              className="w-full h-10 px-3 rounded-lg border border-white/10 bg-[#061015] text-[#F0FDF9] text-xs focus:border-[#00F5B8] focus:outline-none"
                             />
                           </div>
                         </div>
                       </div>
                     ))}
-
-                    {/* Bottom Add Teammate Button */}
-                    <button
-                      type="button"
-                      onClick={addTeammate}
-                      className="w-full py-3 px-4 rounded-xl border border-dashed border-[#00F5B8]/35 hover:border-[#00F5B8] bg-[#00F5B8]/5 hover:bg-[#00F5B8]/10 hover:shadow-[0_0_20px_rgba(0,245,184,0.18)] hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.99] text-[#00F5B8] text-xs font-semibold flex items-center justify-center gap-2 transition-all duration-200"
-                    >
-                      <UserPlus className="w-4 h-4" />
-                      <span>+ Add Another Teammate (Member #{teammates.length + 2})</span>
-                    </button>
                   </div>
-                )}
-              </div>
-            )}
-
-            {/* Check-in & Check-out Dates */}
-            <div className="pt-5 border-t border-[#00F5B8]/15 space-y-4">
-              <h3 className="text-base font-bold text-[#F0FDF9] flex items-center gap-2 font-heading tracking-tight">
-                <Calendar className="w-4 h-4 text-[#00F5B8]" />
-                <span>Stay dates</span>
-              </h3>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="space-y-1.5">
-                  <label className="block text-[13px] font-medium text-[#F0FDF9]">
-                    Check-in date
-                  </label>
-                  <input
-                    type="date"
-                    required
-                    min={today}
-                    value={checkInDate}
-                    onChange={(e) => setCheckInDate(e.target.value)}
-                    className="w-full h-11 px-3.5 rounded-lg border border-[#00F5B8]/20 bg-[#051117]/85 backdrop-blur-md text-[#F0FDF9] hover:border-[#00F5B8]/45 hover:bg-[#071720] focus:border-[#00F5B8] focus:ring-2 focus:ring-[#00F5B8]/30 focus:shadow-[0_0_18px_rgba(0,245,184,0.2)] focus:outline-none text-sm transition-all duration-200"
-                  />
                 </div>
+              )}
 
-                <div className="space-y-1.5">
-                  <label className="block text-[13px] font-medium text-[#F0FDF9]">
-                    Check-out date
-                  </label>
-                  <input
-                    type="date"
-                    required
-                    min={checkInDate || today}
-                    value={checkOutDate}
-                    onChange={(e) => setCheckOutDate(e.target.value)}
-                    className="w-full h-11 px-3.5 rounded-lg border border-[#00F5B8]/20 bg-[#051117]/85 backdrop-blur-md text-[#F0FDF9] hover:border-[#00F5B8]/45 hover:bg-[#071720] focus:border-[#00F5B8] focus:ring-2 focus:ring-[#00F5B8]/30 focus:shadow-[0_0_18px_rgba(0,245,184,0.2)] focus:outline-none text-sm transition-all duration-200"
-                  />
-                </div>
-              </div>
-            </div>
-
-            {/* MEAL INFORMATION (Purely Informational) */}
-            <div className="pt-5 border-t border-[#00F5B8]/15 space-y-4">
-              <div>
-                <h3 className="text-base font-bold text-[#F0FDF9] flex items-center gap-2 font-heading tracking-tight">
-                  <Utensils className="w-4 h-4 text-[#00F5B8]" />
-                  <span>Meal Information</span>
-                </h3>
-                <p className="text-xs font-semibold text-[#9FB9C1] mt-1 uppercase tracking-wider">
-                  Food &amp; Meal Arrangements
-                </p>
-              </div>
-
-              <div className="rounded-xl bg-[#051117]/85 border border-[#00F5B8]/20 p-4 sm:p-5 space-y-3">
-                <ul className="space-y-2.5 text-sm text-[#9FB9C1]">
-                  <li className="flex items-start gap-2.5">
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#00F5B8] mt-2 flex-shrink-0" />
-                    <span>
-                      <strong className="text-[#F0FDF9]">Breakfast:</strong> Details regarding breakfast arrangements will be communicated separately.
-                    </span>
-                  </li>
-                  <li className="flex items-start gap-2.5">
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#00F5B8] mt-2 flex-shrink-0" />
-                    <span>
-                      <strong className="text-[#F0FDF9]">Lunch:</strong> Participants who require lunch must contact the Hostel Coordinator directly.
-                    </span>
-                  </li>
-                  <li className="flex items-start gap-2.5">
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#00F5B8] mt-2 flex-shrink-0" />
-                    <span>
-                      <strong className="text-[#F0FDF9]">Dinner:</strong> Details regarding dinner arrangements will be communicated separately.
-                    </span>
-                  </li>
-                </ul>
-
-                <div className="p-3.5 rounded-lg bg-[#F59E0B]/10 border border-[#F59E0B]/30 flex items-start gap-2.5 text-xs text-[#FCD34D] leading-relaxed">
-                  <Info className="w-4 h-4 text-[#F59E0B] flex-shrink-0 mt-0.5" />
-                  <span>
-                    <strong>Please note:</strong> Lunch is not included in the accommodation payment. Participants requiring lunch must contact the Hostel Coordinator for further details and arrangements.
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            {/* LIVE ORDER SUMMARY */}
-            <OrderSummary
-              nights={nights}
-              ratePerNight={settings.per_night_fee}
-              flatFee={settings.flat_fee}
-              membersCount={totalMembersCount}
-              checkInDate={checkInDate}
-              checkOutDate={checkOutDate}
-              paymentsEnabled={settings.payments_enabled}
-            />
-
-            {/* DPDP ACT 2023 DATA PRIVACY CONSENT */}
-            <label className="flex items-start gap-3 p-3.5 rounded-xl bg-[#051117]/85 border border-[#00F5B8]/20 cursor-pointer select-none">
-              <input
-                type="checkbox"
-                required
-                checked={consentAccepted}
-                onChange={(e) => setConsentAccepted(e.target.checked)}
-                className="w-4 h-4 mt-0.5 rounded border-[#00F5B8]/40 text-[#00F5B8] focus:ring-[#00F5B8] accent-[#00F5B8] cursor-pointer flex-shrink-0"
-              />
-              <span className="text-xs text-[#9FB9C1] leading-relaxed">
-                I consent to <strong className="text-[#F0FDF9]">GM University &amp; IGNITRON 2K26</strong> collecting my registration details and payment proofs strictly for hostel accommodation allotment, verification, and check-in pass issuance. Uploaded payment proofs are stored privately and purged post-event.
-              </span>
-            </label>
-
-            {/* PRIMARY CTA BUTTON (Aqua Pastel fill #5EE5BC, 8px radius) */}
-            <div>
-              <button
-                type="submit"
-                disabled={isSubmitting || nights <= 0 || !consentAccepted}
-                className="btn-primary w-full h-12 flex items-center justify-center gap-2.5 disabled:opacity-40 disabled:cursor-not-allowed text-base font-bold shadow-[0_0_24px_rgba(0,245,184,0.35)] hover:shadow-[0_0_36px_rgba(0,245,184,0.55)] hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.99] transition-all duration-200 group"
-              >
+              {/* DPDP Consent Checkbox */}
+              <label className="flex items-start gap-2.5 pt-2 text-[11px] text-[#7E9DA7] cursor-pointer select-none leading-relaxed">
+                <input
+                  type="checkbox"
+                  required
+                  checked={consentAccepted}
+                  onChange={(e) => setConsentAccepted(e.target.checked)}
+                  className="w-4 h-4 mt-0.5 rounded border-white/20 text-[#00F5B8] focus:ring-[#00F5B8] accent-[#00F5B8] cursor-pointer flex-shrink-0"
+                />
                 <span>
-                  {isSubmitting
-                    ? 'Creating registration...'
-                    : settings.payments_enabled
-                    ? isTeamMode
-                      ? `Continue to payment (${totalMembersCount} participants)`
-                      : 'Continue to payment'
-                    : isTeamMode
-                    ? `Confirm team stay (${totalMembersCount} participants)`
-                    : 'Confirm stay (free allotment)'}
+                  I consent to GM University &amp; IGNITRON 2K26 collecting my registration details for hostel room allotment and check-in pass issuance under the DPDP Act 2023.
                 </span>
-                <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1" />
-              </button>
-            </div>
-          </form>
-        </TiltCard>
+              </label>
+
+              {/* Primary Action Button */}
+              <div>
+                <button
+                  type="submit"
+                  id="register-submit-btn"
+                  disabled={isSubmitting || safeNights <= 0 || !consentAccepted}
+                  className="w-full h-12 rounded-xl bg-[#00F5B8] hover:bg-[#1BF8C3] active:scale-[0.99] text-[#041116] font-bold text-sm flex items-center justify-center gap-2 transition-all disabled:bg-white/5 disabled:text-[#6A948C] disabled:border disabled:border-white/10 disabled:cursor-not-allowed shadow-[0_4px_24px_rgba(0,245,184,0.2)] disabled:shadow-none"
+                >
+                  <span>
+                    {isSubmitting
+                      ? 'Creating Reservation...'
+                      : settings.payments_enabled
+                      ? isTeamMode
+                        ? `Continue to Payment (${formatINR(grandTotal)})`
+                        : `Continue to Payment (${formatINR(grandTotal)})`
+                      : 'Confirm Booking'}
+                  </span>
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+              </div>
+
+            </form>
           </div>
-        </div>
+
+        </motion.div>
 
         {/* REFINED BRAND FOOTER */}
-        <footer className="rounded-2xl bg-[#071117]/88 backdrop-blur-xl border border-[#00F5B8]/15 px-6 py-7 text-center space-y-4 shadow-[0_12px_36px_rgba(0,0,0,0.5)]">
-          <div className="flex items-center justify-center gap-3 sm:gap-4 flex-wrap">
-            <img
-              src="/gmu-logo.png"
-              alt="GM University"
-              loading="eager"
-              className="h-10 w-auto object-contain drop-shadow-[0_2px_10px_rgba(0,0,0,0.6)]"
-            />
-            <div className="h-6 w-px bg-white/20" />
-            <img
-              src="/ignitron-2k26-logo.png"
-              alt="IGNITRON 2K26"
-              loading="eager"
-              className="h-7 w-auto object-contain drop-shadow-[0_2px_10px_rgba(0,0,0,0.6)]"
-            />
-            <span className="font-mono text-[10px] uppercase font-bold px-2 py-0.5 rounded bg-[#00F5B8]/15 text-[#00F5B8] border border-[#00F5B8]/30">
-              Hostel Desk
-            </span>
-          </div>
-
-          <p className="text-xs text-[#94ACB5] max-w-md mx-auto leading-relaxed">
-            GM University, Davangere · IGNITRON 2K26 National Technical Fest · For inquiries contact <a href="mailto:pavan.b.m1598@gmail.com" className="text-[#00F5B8] hover:underline">pavan.b.m1598@gmail.com</a> or call <a href="tel:+919980745913" className="text-[#00F5B8] hover:underline">+91 99807 45913</a>.
+        <footer className="pt-4 text-center space-y-2 text-xs text-[#7E9DA7]">
+          <p>
+            GM University &bull; PB Road, Davangere, Karnataka 577006 &bull; IGNITRON 2K26 Annual National Technical Fest
           </p>
-
-          <div className="text-[11px] text-[#94ACB5] flex items-center justify-center gap-2">
-            <span>© 2026 GM University &amp; Ignitron. All rights reserved.</span>
-            <span>·</span>
-            <Link to="/admin/login" className="text-[#00F5B8] hover:underline transition-colors">
+          <div className="flex items-center justify-center gap-3 text-[11px]">
+            <span>&copy; 2026 GM University &amp; Ignitron. All rights reserved.</span>
+            <span>&bull;</span>
+            <Link to="/admin/login" className="text-[#00F5B8] hover:underline">
               Staff Portal
             </Link>
           </div>
         </footer>
+
       </div>
 
-      {/* ALREADY REGISTERED POPUP MODAL */}
+      {/* STICKY MOBILE SUMMARY CTA BAR */}
+      <div className="lg:hidden fixed inset-x-0 bottom-0 z-30 bg-[#050E13]/95 backdrop-blur-md border-t border-white/10 px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] flex items-center justify-between gap-3">
+        <div>
+          <div className="text-[10px] uppercase tracking-wider text-[#94ACB5] font-medium">
+            Total ({safeNights}n &times; {totalMembersCount}p)
+          </div>
+          <div className="text-lg font-extrabold text-[#00F5B8] font-mono tabular-nums leading-tight">
+            {formatINR(grandTotal)}
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={() => {
+            const btn = document.getElementById('register-submit-btn');
+            if (btn) {
+              btn.scrollIntoView({ behavior: 'smooth', block: 'center' });
+              if (!btn.hasAttribute('disabled')) btn.click();
+            }
+          }}
+          className="h-10 px-5 rounded-xl bg-[#00F5B8] hover:bg-[#1BF8C3] active:scale-[0.98] text-[#041116] font-bold text-xs flex items-center gap-1.5 shadow-[0_0_20px_rgba(0,245,184,0.25)] transition-all"
+        >
+          <span>Continue</span>
+          <ArrowRight className="w-3.5 h-3.5" />
+        </button>
+      </div>
+
+      {/* ALREADY REGISTERED MODAL */}
       <Modal
         isOpen={showDuplicateModal}
         onClose={() => { setShowDuplicateModal(false); setDuplicatePaidError(null); }}
@@ -1008,25 +939,25 @@ export const RegisterPage: React.FC = () => {
         maxWidth="sm"
       >
         <div className="text-center space-y-4">
-          <div className="w-14 h-14 rounded-full bg-[#00F5B8]/15 border border-[#00F5B8]/30 flex items-center justify-center mx-auto">
-            <CheckCircle2 className="w-7 h-7 text-[#00F5B8]" />
+          <div className="w-12 h-12 rounded-full bg-[#00F5B8]/15 border border-[#00F5B8]/30 flex items-center justify-center mx-auto">
+            <CheckCircle2 className="w-6 h-6 text-[#00F5B8]" />
           </div>
           <div>
-            <p className="text-sm text-[#9FB9C1] leading-relaxed">
+            <p className="text-xs sm:text-sm text-[#94ACB5] leading-relaxed">
               A confirmed accommodation registration already exists for this phone or email.
             </p>
             {(() => {
               const duplicateRefId = duplicatePaidError?.match(/\(HST-[^)]+\)/)?.[0]?.replace(/[()]/g, '') || null;
               return duplicateRefId ? (
                 <>
-                  <div className="mt-3 p-3 rounded-lg bg-[#00F5B8]/10 border border-[#00F5B8]/30">
-                    <span className="text-xs text-[#9FB9C1]">Your Reference ID</span>
-                    <div className="font-mono text-lg font-bold text-[#00F5B8] mt-0.5">{duplicateRefId}</div>
+                  <div className="mt-3 p-3 rounded-xl bg-[#00F5B8]/10 border border-[#00F5B8]/30">
+                    <span className="text-[11px] text-[#94ACB5]">Your Reference ID</span>
+                    <div className="font-mono text-base font-bold text-[#00F5B8] mt-0.5">{duplicateRefId}</div>
                   </div>
                   <div className="space-y-2 pt-4">
                     <a
                       href={`/confirmation/${duplicateRefId}`}
-                      className="btn-primary w-full py-3 flex items-center justify-center gap-2 text-sm font-bold rounded-lg"
+                      className="w-full h-11 rounded-xl bg-[#00F5B8] hover:bg-[#1BF8C3] text-[#041116] font-bold text-xs flex items-center justify-center gap-2 transition-colors"
                     >
                       <ShieldCheck className="w-4 h-4" />
                       <span>View My Check-in Pass</span>
@@ -1034,20 +965,20 @@ export const RegisterPage: React.FC = () => {
                     </a>
                     <button
                       onClick={() => { setShowDuplicateModal(false); setDuplicatePaidError(null); }}
-                      className="text-xs text-[#9FB9C1] hover:text-[#00F5B8] transition-colors w-full text-center py-2"
+                      className="text-xs text-[#94ACB5] hover:text-[#00F5B8] transition-colors w-full text-center py-1.5"
                     >
-                      Register someone else →
+                      Register someone else &rarr;
                     </button>
                   </div>
                 </>
               ) : (
                 <div className="space-y-2 pt-4">
-                  <p className="text-xs text-[#9FB9C1]">
+                  <p className="text-xs text-[#94ACB5]">
                     Need to retrieve your digital check-in QR code? Contact desk staff or check your confirmation email.
                   </p>
                   <button
                     onClick={() => { setShowDuplicateModal(false); setDuplicatePaidError(null); }}
-                    className="btn-primary w-full py-3 flex items-center justify-center gap-2 text-sm font-bold rounded-lg mt-2"
+                    className="w-full h-11 rounded-xl bg-[#00F5B8] hover:bg-[#1BF8C3] text-[#041116] font-bold text-xs flex items-center justify-center gap-2 transition-colors mt-2"
                   >
                     <span>OK, Got It</span>
                   </button>

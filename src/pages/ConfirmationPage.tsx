@@ -3,12 +3,12 @@ import { useParams, useNavigate, Link } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
 import { LogoPlaceholder } from '../components/LogoPlaceholder';
 import { PaymentStatusBadge } from '../components/PaymentStatusBadge';
-import { TiltCard } from '../components/TiltCard';
 import { formatINR, formatDate } from '../lib/formatters';
 import { getRegistrationPublic, sendConfirmationEmail, dispatchTeamConfirmationEmails } from '../lib/api';
 import { useToast } from '../context/ToastContext';
 import type { PublicRegistration } from '../types';
 import { Skeleton } from '../components/Skeleton';
+import { PrintablePass } from '../components/PrintablePass';
 import { ScreenshotUpload, DualProofSubmitPayload } from '../components/ScreenshotUpload';
 import { uploadDualPaymentProofs } from '../lib/api';
 import { 
@@ -379,7 +379,13 @@ export const ConfirmationPage: React.FC = () => {
   const scanUrl = `${window.location.origin}/scan/${registration.scanToken}`;
 
   return (
-    <div className="page-ambient-bg relative min-h-[calc(100vh-4rem)] py-8 sm:py-12 px-4 sm:px-6 lg:px-8 bg-transparent text-[#F0FDF9]">
+    <>
+      {/* Dedicated Print / Save-as-PDF Credential */}
+      <div className="hidden print:block print:py-4">
+        <PrintablePass registration={registration} scanUrl={scanUrl} />
+      </div>
+
+      <div className="page-ambient-bg relative min-h-[calc(100vh-4rem)] py-8 sm:py-12 px-4 sm:px-6 lg:px-8 bg-transparent text-[#F0FDF9] print:hidden">
       <div className="max-w-xl mx-auto space-y-6">
         {/* Stepper (Step 3 active) */}
         <div className="flex items-center justify-center gap-1.5 sm:gap-4 text-[11px] sm:text-xs font-medium pb-2">
@@ -406,9 +412,13 @@ export const ConfirmationPage: React.FC = () => {
         </div>
 
         {/* Success Announcement Header */}
-        <div className="text-center space-y-2">
-          <div className="mx-auto w-12 h-12 rounded-full bg-[#00F5B8]/15 border border-[#00F5B8]/30 text-[#00F5B8] flex items-center justify-center shadow-[0_0_20px_rgba(0,245,184,0.3)]">
-            <CheckCircle2 className="w-6 h-6" />
+        <div className="text-center space-y-2.5">
+          <div className="mx-auto w-14 h-14 rounded-2xl overflow-hidden border border-[#00F5B8]/40 bg-[#061419] shadow-[0_0_24px_rgba(0,245,184,0.28)] flex items-center justify-center">
+            <img
+              src="/celebi-mascot.jpg"
+              alt="IGNITRON 2K26 Confirmed"
+              className="w-full h-full object-cover scale-110"
+            />
           </div>
           <h1 className="text-2xl sm:text-3xl font-bold text-[#F0FDF9] font-heading tracking-tight">
             Accommodation confirmed!
@@ -419,9 +429,9 @@ export const ConfirmationPage: React.FC = () => {
         </div>
 
         {/* Boarding Pass Ticket Card */}
-        <TiltCard className="overflow-hidden border border-[#00F5B8]/20 shadow-[0_8px_32px_rgba(0,0,0,0.65)]">
+        <div className="rounded-2xl overflow-hidden border border-[#00F5B8]/20 bg-[#061419]/92 backdrop-blur-md shadow-[0_8px_32px_rgba(0,0,0,0.65)]">
           {/* Ticket Header */}
-          <div className="p-6 bg-[#061419]/90 backdrop-blur-xl border-b border-[#00F5B8]/15">
+          <div className="p-6 bg-[#061419]/92 border-b border-[#00F5B8]/15">
             <div className="flex items-center justify-between">
               <LogoPlaceholder size="sm" showBadge={true} />
               <PaymentStatusBadge status={registration.paymentStatus} size="sm" />
@@ -629,7 +639,7 @@ export const ConfirmationPage: React.FC = () => {
               </div>
             </div>
           </div>
-        </TiltCard>
+        </div>
 
         {/* ALL TEAM MEMBER PASSES (When part of group registration) */}
         {teamPasses && teamPasses.length > 1 && (
@@ -783,5 +793,6 @@ export const ConfirmationPage: React.FC = () => {
         )}
       </div>
     </div>
+    </>
   );
 };

@@ -66,16 +66,22 @@ export const CheckoutCard: React.FC<CheckoutCardProps> = ({
     ? 283 - (283 * Math.min(secondsRemaining, totalDuration)) / totalDuration
     : 283;
 
-  const ringColor = minutes < 5 ? '#AB252C' : minutes < 10 ? '#F59E0B' : '#5EE5BC';
+  const ringColor = minutes < 5 ? '#AB252C' : minutes < 10 ? '#F59E0B' : '#00F5B8';
 
   return (
-    <div className="relative w-full max-w-xl mx-auto rounded-2xl bg-[#071117]/88 backdrop-blur-xl border border-[#00F5B8]/18 shadow-[0_16px_48px_rgba(0,0,0,0.65)] hover:border-[#00F5B8]/35 transition-colors duration-300 p-4 sm:p-8 overflow-hidden text-[#F0FDF9] before:absolute before:inset-x-0 before:top-0 before:h-px before:bg-gradient-to-r before:from-transparent before:via-[#00F5B8]/50 before:to-transparent tabular-nums">
-      {/* Subtle Institutional Watermark */}
+    <div className="relative w-full max-w-xl mx-auto rounded-2xl bg-[#071117]/90 backdrop-blur-md border border-[#00F5B8]/18 shadow-[0_16px_48px_rgba(0,0,0,0.65)] hover:border-[#00F5B8]/35 transition-colors duration-300 p-4 sm:p-8 overflow-hidden text-[#F0FDF9] before:absolute before:inset-x-0 before:top-0 before:h-px before:bg-gradient-to-r before:from-transparent before:via-[#00F5B8]/50 before:to-transparent tabular-nums">
+      {/* Subtle Institutional Watermarks */}
       <img 
         src="/ignitron-2k26-logo.png" 
         alt="" 
         aria-hidden="true" 
-        className="pointer-events-none select-none absolute -right-10 -bottom-6 w-72 opacity-[0.035] object-contain" 
+        className="pointer-events-none select-none absolute -right-10 -bottom-6 w-72 opacity-[0.04] object-contain" 
+      />
+      <img 
+        src="/gmu-logo.png" 
+        alt="" 
+        aria-hidden="true" 
+        className="pointer-events-none select-none absolute -left-8 -top-6 w-40 opacity-[0.04] object-contain" 
       />
 
       {/* Header with Logo & Status Badge */}
@@ -383,13 +389,16 @@ export const CheckoutCard: React.FC<CheckoutCardProps> = ({
                     <div className="w-9 h-9 rounded-lg bg-[#00F5B8]/15 border border-[#00F5B8]/30 flex items-center justify-center text-[#00F5B8] flex-shrink-0 mt-0.5">
                       <CreditCard className="w-4 h-4" />
                     </div>
-                    <div className="space-y-1.5">
+                    <div className="space-y-2.5">
                       <h4 className="text-sm font-bold text-[#F0FDF9] font-heading tracking-tight">
                         Accommodation Payment Instructions
                       </h4>
                       <p className="text-xs sm:text-sm text-[#9FB9C1] leading-relaxed">
                         To confirm your accommodation, click Proceed to Pay and visit the official college payment gateway. Select the number of days you require accommodation and pay the applicable stay fee directly through the payment portal.
                       </p>
+                      <div className="rounded-xl bg-[#00F5B8]/10 border border-[#00F5B8]/30 px-3.5 py-2.5 text-xs text-[#E2F9F3] leading-relaxed">
+                        <strong className="text-[#00F5B8] font-semibold">Next step after payment:</strong> Come back to this page and upload your payment proofs below to receive your <strong className="text-[#F0FDF9]">QR check-in pass via email</strong>.
+                      </div>
                     </div>
                   </div>
 

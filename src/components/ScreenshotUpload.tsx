@@ -1,4 +1,5 @@
 import React, { useState, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Upload,
   X,
@@ -273,9 +274,9 @@ export const ScreenshotUpload: React.FC<ScreenshotUploadProps> = ({
     </div>
   );
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/85 backdrop-blur-md overflow-y-auto">
-      <div className="relative w-full max-w-2xl my-auto rounded-xl bg-[#0B1518]/95 border border-[#00F5B8]/30 shadow-[0_12px_48px_rgba(0,0,0,0.8)] p-5 sm:p-7 text-[#F0FDF9] overflow-hidden max-h-[92vh] overflow-y-auto">
+  return createPortal(
+    <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-black/85 backdrop-blur-md overflow-y-auto">
+      <div className="relative w-full max-w-2xl my-auto rounded-xl bg-[#0B1518]/95 border border-[#00F5B8]/30 shadow-[0_12px_48px_rgba(0,0,0,0.8)] p-5 sm:p-7 text-[#F0FDF9] max-h-[92dvh] overflow-y-auto">
         <div className="absolute top-0 left-0 right-0 h-[1.5px] bg-gradient-to-r from-transparent via-[#00F5B8]/60 to-transparent" />
 
         <button
@@ -383,6 +384,7 @@ export const ScreenshotUpload: React.FC<ScreenshotUploadProps> = ({
           </div>
         </form>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };

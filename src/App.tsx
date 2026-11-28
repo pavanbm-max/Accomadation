@@ -4,6 +4,7 @@ import { ThemeProvider } from './context/ThemeContext';
 import { ToastProvider } from './context/ToastContext';
 import { AuthProvider } from './context/AuthContext';
 import { Navbar } from './components/Navbar';
+import { CosmicAuroraCanvas } from './components/CosmicAuroraCanvas';
 
 // Lazy-loaded route components for optimal bundle splitting
 const RegisterPage = lazy(() => import('./pages/RegisterPage').then(m => ({ default: m.RegisterPage })));
@@ -24,8 +25,8 @@ const AdminEmailPreviewPage = lazy(() => import('./pages/admin/AdminEmailPreview
 
 const RouteLoadingFallback = () => (
   <div className="min-h-[60vh] flex items-center justify-center p-4">
-    <div className="flex flex-col items-center gap-3 text-sm text-[#94A3B8]">
-      <div className="w-8 h-8 rounded-full border-2 border-[#5EE5BC] border-t-transparent animate-spin" />
+    <div className="flex flex-col items-center gap-3 text-sm text-[#94ACB5]">
+      <div className="w-8 h-8 rounded-full border-2 border-[#00F5B8] border-t-transparent animate-spin" />
       <span>Loading...</span>
     </div>
   </div>
@@ -37,24 +38,14 @@ export const App: React.FC = () => {
       <ToastProvider>
         <AuthProvider>
           <BrowserRouter>
-            {/* Fixed Cosmic Space Horizon & Nebula Background Layer */}
-            <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden" aria-hidden="true">
-              <div 
-                className="w-full h-full bg-cover bg-center bg-no-repeat scale-100 transform-gpu"
-                style={{ 
-                  backgroundImage: "url('/cosmic-bg.jpg')", 
-                  backgroundPosition: "center 25%",
-                  backgroundAttachment: "fixed" 
-                }}
-              />
-              {/* Deep Obsidian & Cosmic Aurora Vignette to guarantee pristine WCAG AAA contrast */}
-              <div className="absolute inset-0 bg-gradient-to-b from-[#020608]/80 via-[#03090C]/65 to-[#020608]/92" />
-              <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(0,245,184,0.07),transparent_68%)]" />
-              <div className="editorial-grain absolute inset-0" />
+            {/* Cinematic Living Aurora & Micro-Starfield Backdrop */}
+            <CosmicAuroraCanvas />
+            <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden print:hidden" aria-hidden="true">
+              <div className="editorial-grain absolute inset-0 opacity-35" />
             </div>
 
-            <div className="relative z-10 min-h-screen flex flex-col text-[#F0FDF9] font-sans antialiased selection:bg-[#00F5B8]/25 selection:text-[#00F5B8]">
-              <a href="#main-content" className="skip-link">
+            <div className="relative z-10 min-h-dvh flex flex-col text-[#F0FDF9] font-sans antialiased selection:bg-[#00F5B8]/25 selection:text-[#00F5B8] print:min-h-0 print:block print:bg-white print:text-[#0F172A]">
+              <a href="#main-content" className="skip-link print:hidden">
                 Skip to main content
               </a>
               <Navbar />

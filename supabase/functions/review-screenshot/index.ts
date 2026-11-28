@@ -152,14 +152,17 @@ serve(async (req: Request) => {
         const supabaseUrl = Deno.env.get('SUPABASE_URL') || '';
         const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
         if (supabaseUrl && serviceKey) {
-          fetch(`${supabaseUrl}/functions/v1/send-confirmation`, {
+          const emailRes = await fetch(`${supabaseUrl}/functions/v1/send-confirmation`, {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
               Authorization: `Bearer ${serviceKey}`,
             },
-            body: JSON.stringify({ scanToken: reg.scan_token }),
-          }).catch((e) => console.warn('Background send-confirmation trigger note:', e));
+            body: JSON.stringify({ scanToken: reg.scan_token, sendToTeam: true }),
+          });
+          if (!emailRes.ok) {
+            console.warn('send-confirmation returned non-OK:', emailRes.status, await emailRes.text());
+          }
         }
       } catch (e) {
         console.warn('send-confirmation invocation error:', e);

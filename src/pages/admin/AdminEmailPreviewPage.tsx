@@ -175,8 +175,12 @@ export const AdminEmailPreviewPage: React.FC = () => {
               </div>
             </div>
 
-            <div className="border border-[#2B2E32] rounded-md p-4 bg-white text-[#0C1D18] max-h-96 overflow-y-auto">
-              <div dangerouslySetInnerHTML={{ __html: selectedEmail.body_html }} />
+            <div className="border border-[#2B2E32] rounded-lg overflow-hidden bg-[#02070A]">
+              <iframe
+                srcDoc={selectedEmail.body_html}
+                title="Rendered Email Preview"
+                className="w-full h-[520px] border-0"
+              />
             </div>
 
             <div className="flex items-center justify-between pt-2">

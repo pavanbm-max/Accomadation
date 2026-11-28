@@ -30,6 +30,13 @@ export const CheckoutPage: React.FC = () => {
       const data = await getRegistrationPublic(scanToken);
       setRegistration(data);
 
+      try {
+        localStorage.setItem('ignitron_last_checkout', JSON.stringify({
+          scanToken: data.scanToken,
+          referenceId: data.referenceId,
+        }));
+      } catch {}
+
       // Cache team members if part of a team booking
       if (data.teamMembers && Array.isArray(data.teamMembers) && data.teamMembers.length > 1) {
         try {
@@ -127,7 +134,7 @@ export const CheckoutPage: React.FC = () => {
         <div className="flex items-center justify-between">
           <a
             href="/"
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-[#94A3B8] hover:text-[#5EE5BC] transition-colors"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-[#94ACB5] hover:text-[#00F5B8] transition-colors"
           >
             <ArrowLeft className="w-4 h-4" />
             <span>Back to registration</span>
@@ -135,7 +142,7 @@ export const CheckoutPage: React.FC = () => {
 
           <button
             onClick={() => fetchDetails(true)}
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-[#94A3B8] hover:text-[#5EE5BC] transition-colors"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-[#94ACB5] hover:text-[#00F5B8] transition-colors"
           >
             <RefreshCw className="w-3.5 h-3.5" />
             <span>Refresh</span>
@@ -144,22 +151,22 @@ export const CheckoutPage: React.FC = () => {
 
         {/* Stepper (Step 2 active) */}
         <div className="flex items-center justify-center gap-2 sm:gap-4 text-xs font-medium pb-2">
-          <div className="flex items-center gap-2 text-[#5EE5BC]">
-            <span className="w-6 h-6 rounded-md bg-[#5EE5BC]/15 text-[#5EE5BC] flex items-center justify-center text-xs font-bold border border-[#5EE5BC]/30">
+          <div className="flex items-center gap-2 text-[#00F5B8]">
+            <span className="w-6 h-6 rounded-md bg-[#00F5B8]/15 text-[#00F5B8] flex items-center justify-center text-xs font-bold border border-[#00F5B8]/30">
               ✓
             </span>
             <span>Details</span>
           </div>
-          <div className="w-8 h-px bg-[#2B2E32]" />
-          <div className="flex items-center gap-2 text-[#F7FAFC] font-semibold">
-            <span className="w-6 h-6 rounded-md bg-[#5EE5BC] text-[#0C1D18] flex items-center justify-center text-xs font-bold shadow-[0_0_12px_rgba(94,229,188,0.35)]">
+          <div className="w-8 h-px bg-[#00F5B8]/40" />
+          <div className="flex items-center gap-2 text-[#F0FDF9] font-semibold">
+            <span className="w-6 h-6 rounded-md bg-gradient-to-r from-[#00F5B8] to-[#00C49F] text-[#021713] flex items-center justify-center text-xs font-bold shadow-[0_0_12px_rgba(0,245,184,0.35)]">
               2
             </span>
             <span>Payment</span>
           </div>
-          <div className="w-8 h-px bg-[#2B2E32]" />
-          <div className="flex items-center gap-2 text-[#94A3B8]">
-            <span className="w-6 h-6 rounded-md bg-[#24262A] text-[#94A3B8] border border-[#2B2E32] flex items-center justify-center text-xs font-medium">
+          <div className="w-8 h-px bg-white/15" />
+          <div className="flex items-center gap-2 text-[#94ACB5]">
+            <span className="w-6 h-6 rounded-md bg-[#0B1B22] text-[#94ACB5] border border-white/15 flex items-center justify-center text-xs font-medium">
               3
             </span>
             <span>Confirmed</span>
