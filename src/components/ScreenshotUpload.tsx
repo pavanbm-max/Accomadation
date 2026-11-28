@@ -1,27 +1,17 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef } from 'react';
 import {
   Upload,
   X,
   AlertCircle,
   FileCheck,
   Image as ImageIcon,
-  Sparkles,
   RefreshCw,
   Trash2,
   Camera,
-  ShieldCheck,
-  CheckCircle2,
-  AlertTriangle,
-  XCircle,
   FileText,
   Smartphone,
 } from 'lucide-react';
 import { compressImage, CompressedImageResult, formatBytes } from '../lib/imageCompression';
-import {
-  runProofMatchingEngine,
-  ProofMatchReport,
-  ProofMatchCheck,
-} from '../lib/proofMatcher';
 
 export interface DualProofSubmitPayload {
   receiptBase64: string;
@@ -30,7 +20,6 @@ export interface DualProofSubmitPayload {
   phonepeMetadata: CompressedImageResult['metadata'];
   claimedTxnId: string;
   userNote: string;
-  matchReport: ProofMatchReport | null;
 }
 
 interface ScreenshotUploadProps {
@@ -51,7 +40,6 @@ interface ProofSlotState {
 
 export const ScreenshotUpload: React.FC<ScreenshotUploadProps> = ({
   referenceId,
-  expectedAmount,
   onClose,
   onSubmit,
   onSubmitDual,
@@ -69,8 +57,6 @@ export const ScreenshotUpload: React.FC<ScreenshotUploadProps> = ({
 
   const [claimedTxnId, setClaimedTxnId] = useState('');
   const [userNote, setUserNote] = useState('');
-  const [isMatching, setIsMatching] = useState(false);
-  const [matchReport, setMatchReport] = useState<ProofMatchReport | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -109,7 +95,6 @@ export const ScreenshotUpload: React.FC<ScreenshotUploadProps> = ({
 
   const removeSlot = (slot: 'receipt' | 'phonepe', e: React.MouseEvent) => {
     e.stopPropagation();
-    setMatchReport(null);
     setErrorMsg(null);
     if (slot === 'receipt') {
       setReceipt({ file: null, compressed: null, isCompressing: false });
@@ -121,42 +106,6 @@ export const ScreenshotUpload: React.FC<ScreenshotUploadProps> = ({
       if (phonepeCameraRef.current) phonepeCameraRef.current.value = '';
     }
   };
-
-  const executeMatching = async (
-    receiptRes: CompressedImageResult,
-    phonepeRes: CompressedImageResult,
-    txnOverride?: string
-  ) => {
-    setIsMatching(true);
-    try {
-      const report = await runProofMatchingEngine({
-        receiptImage: receiptRes.base64,
-        phonepeImage: phonepeRes.base64,
-        receiptHash: receiptRes.metadata.sha256Hash,
-        phonepeHash: phonepeRes.metadata.sha256Hash,
-        claimedTxnId: txnOverride !== undefined ? txnOverride : claimedTxnId,
-        expectedAmount,
-      });
-      setMatchReport(report);
-      if (!claimedTxnId && report.matchedTxnId) {
-        setClaimedTxnId(report.matchedTxnId);
-      }
-    } catch (err) {
-      console.warn('Matching engine error:', err);
-    } finally {
-      setIsMatching(false);
-    }
-  };
-
-  // Automatically trigger Proof Matching Engine when both proofs are ready
-  useEffect(() => {
-    if (receipt.compressed && phonepe.compressed) {
-      executeMatching(receipt.compressed, phonepe.compressed);
-    } else {
-      setMatchReport(null);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [receipt.compressed, phonepe.compressed]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -170,7 +119,7 @@ export const ScreenshotUpload: React.FC<ScreenshotUploadProps> = ({
       phonepe.compressed.metadata.sha256Hash &&
       receipt.compressed.metadata.sha256Hash === phonepe.compressed.metadata.sha256Hash
     ) {
-      setErrorMsg('You uploaded the exact same image for both proofs. Please upload the College Receipt and the PhonePe screenshot separately.');
+      setErrorMsg('You uploaded the same image for both proofs. Please upload the College Receipt and the PhonePe screenshot separately.');
       return;
     }
 
@@ -185,7 +134,6 @@ export const ScreenshotUpload: React.FC<ScreenshotUploadProps> = ({
           phonepeMetadata: phonepe.compressed.metadata,
           claimedTxnId,
           userNote,
-          matchReport,
         });
       } else if (onSubmit) {
         await onSubmit(phonepe.compressed.base64, userNote, phonepe.compressed.metadata);
@@ -194,12 +142,6 @@ export const ScreenshotUpload: React.FC<ScreenshotUploadProps> = ({
       setErrorMsg(err.message || 'Failed to upload payment proofs. Please try again.');
       setIsSubmitting(false);
     }
-  };
-
-  const renderCheckIcon = (status: ProofMatchCheck['status']) => {
-    if (status === 'pass') return <CheckCircle2 className="w-3.5 h-3.5 text-[#00F5B8] flex-shrink-0 mt-0.5" />;
-    if (status === 'fail') return <XCircle className="w-3.5 h-3.5 text-[#F87171] flex-shrink-0 mt-0.5" />;
-    return <AlertTriangle className="w-3.5 h-3.5 text-[#F59E0B] flex-shrink-0 mt-0.5" />;
   };
 
   const renderSlot = (
@@ -349,10 +291,10 @@ export const ScreenshotUpload: React.FC<ScreenshotUploadProps> = ({
             Reference: {referenceId}
           </div>
           <h3 className="text-xl font-bold font-heading tracking-tight mt-1.5 text-[#F0FDF9]">
-            Submit Payment Receipt &amp; PhonePe Proof
+            Submit Payment Receipt &amp; PhonePe Screenshot
           </h3>
           <p className="text-xs text-[#94A3B8] mt-1 leading-relaxed">
-            Upload both your <strong>College Payment Receipt</strong> and your <strong>PhonePe / UPI Screenshot</strong>. Our automated Proof Matching Engine will cross-verify both documents before admin approval.
+            Upload both your <strong>College Payment Receipt</strong> and your <strong>PhonePe / UPI Screenshot</strong>. Our admin committee will verify both proofs and send your QR pass via email.
           </p>
         </div>
 
@@ -385,82 +327,6 @@ export const ScreenshotUpload: React.FC<ScreenshotUploadProps> = ({
               phonepeCameraRef
             )}
           </div>
-
-          {/* Proof Matching Engine Live Panel */}
-          {(isMatching || matchReport) && (
-            <div className="rounded-xl bg-[#061419] border border-[#00F5B8]/25 p-3.5 space-y-2.5">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <ShieldCheck className="w-4 h-4 text-[#00F5B8]" />
-                  <span className="text-xs font-bold text-[#F0FDF9]">
-                    Proof Matching Engine
-                  </span>
-                </div>
-
-                {isMatching ? (
-                  <span className="inline-flex items-center gap-1.5 text-[11px] font-mono text-[#00F5B8]">
-                    <RefreshCw className="w-3 h-3 animate-spin" />
-                    Analyzing both proofs...
-                  </span>
-                ) : matchReport ? (
-                  <div className="flex items-center gap-2">
-                    <span
-                      className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded-full border ${
-                        matchReport.verdict === 'VERIFIED_MATCH'
-                          ? 'bg-[#00F5B8]/15 text-[#00F5B8] border-[#00F5B8]/40'
-                          : matchReport.verdict === 'MISMATCH'
-                          ? 'bg-[#AB252C]/20 text-[#F87171] border-[#AB252C]/40'
-                          : 'bg-[#F59E0B]/15 text-[#FCD34D] border-[#F59E0B]/40'
-                      }`}
-                    >
-                      {matchReport.score}% MATCH · {matchReport.verdict.replace('_', ' ')}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        receipt.compressed &&
-                        phonepe.compressed &&
-                        executeMatching(receipt.compressed, phonepe.compressed)
-                      }
-                      className="text-[10px] text-[#94A3B8] hover:text-[#00F5B8] underline"
-                    >
-                      Re-check
-                    </button>
-                  </div>
-                ) : null}
-              </div>
-
-              {matchReport && !isMatching && (
-                <>
-                  <p className="text-[11px] text-[#9FB9C1] leading-relaxed">
-                    {matchReport.summary}
-                  </p>
-                  <div className="grid grid-cols-1 gap-1.5 pt-1">
-                    {matchReport.checks.map((chk) => (
-                      <div
-                        key={chk.id}
-                        className="flex items-start justify-between gap-2 p-2 rounded-lg bg-[#0B1518]/90 border border-white/5 text-[11px]"
-                      >
-                        <div className="flex items-start gap-2 min-w-0">
-                          {renderCheckIcon(chk.status)}
-                          <div className="min-w-0">
-                            <div className="font-semibold text-[#F0FDF9]">{chk.label}</div>
-                            <div className="text-[10px] text-[#94A3B8] leading-snug">{chk.evidence}</div>
-                          </div>
-                        </div>
-                        {(chk.receiptValue || chk.phonepeValue) && (
-                          <div className="text-right font-mono text-[10px] text-[#00F5B8] flex-shrink-0">
-                            {chk.receiptValue && <div>R: {chk.receiptValue}</div>}
-                            {chk.phonepeValue && <div>P: {chk.phonepeValue}</div>}
-                          </div>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                </>
-              )}
-            </div>
-          )}
 
           {/* UTR / Note Inputs */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -504,7 +370,6 @@ export const ScreenshotUpload: React.FC<ScreenshotUploadProps> = ({
               type="submit"
               disabled={
                 isSubmitting ||
-                isMatching ||
                 !receipt.compressed ||
                 !phonepe.compressed ||
                 receipt.isCompressing ||

@@ -117,6 +117,34 @@ export const AdminScreenshotReviewPage: React.FC = () => {
         if (imgs.length > 0) imgsMap[id] = imgs;
       }
       setRegImagesMap(imgsMap);
+
+      // Auto-run Proof Matching Engine in Admin Panel for pending dual-proof submissions
+      for (const r of proofSubmissions) {
+        if (r.payment_status !== 'under_review') continue;
+        const { report: existing } = extractMatchReportFromNote(r.admin_note);
+        if (existing) continue;
+
+        const imgs = imgsMap[r.id] || [];
+        const rImg = imgs.find((i) => i.image_type === 'payment_receipt');
+        const pImg = imgs.find((i) => i.image_type === 'phonepe_screenshot');
+        const rUrl = rImg?.signedUrl;
+        const pUrl = pImg?.signedUrl || (r.screenshot_path ? urlMap[r.screenshot_path] : undefined);
+
+        if (rUrl && pUrl) {
+          runProofMatchingEngine({
+            receiptImage: rUrl,
+            phonepeImage: pUrl,
+            receiptHash: rImg?.sha256_hash || undefined,
+            phonepeHash: pImg?.sha256_hash || undefined,
+            claimedTxnId: r.transaction_id || undefined,
+            expectedAmount: r.amount,
+          })
+            .then((rep) => {
+              setLiveMatchReports((prev) => ({ ...prev, [r.id]: rep }));
+            })
+            .catch(() => {});
+        }
+      }
     } catch (e: any) {
       toastError(e.message || 'Failed to load review queue.');
     } finally {

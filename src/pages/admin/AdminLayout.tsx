@@ -40,7 +40,7 @@ export const AdminLayout: React.FC = () => {
     { label: 'Dashboard', path: '/admin', icon: LayoutDashboard, adminOnly: false },
     { label: 'Registrations', path: '/admin/registrations', icon: Users, adminOnly: false },
     { label: 'QR desk scanner', path: '/scan', icon: QrCode, adminOnly: false },
-    { label: 'Screenshot review', path: '/admin/screenshots', icon: FileCheck, adminOnly: true },
+    { label: 'Payment Approval', path: '/admin/screenshots', icon: FileCheck, adminOnly: true },
     { label: 'Announcements', path: '/admin/announcements', icon: Megaphone, adminOnly: false },
     { label: 'Staff users', path: '/admin/users', icon: UserCog, adminOnly: true },
     { label: 'Settings', path: '/admin/settings', icon: SettingsIcon, adminOnly: true },

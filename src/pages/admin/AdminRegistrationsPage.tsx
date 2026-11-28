@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import { DataTable, Column } from '../../components/DataTable';
 import { PaymentStatusBadge } from '../../components/PaymentStatusBadge';
 import { PaymentDetailsPanel } from '../../components/PaymentDetailsPanel';
@@ -423,7 +424,20 @@ export const AdminRegistrationsPage: React.FC = () => {
     {
       key: 'payment_status',
       header: 'Payment Status',
-      render: (r) => <PaymentStatusBadge status={r.payment_status} size="sm" />,
+      render: (r) => (
+        <div className="flex items-center gap-2">
+          <PaymentStatusBadge status={r.payment_status} size="sm" />
+          {isAdmin && (r.payment_status === 'under_review' || r.screenshot_path) && (
+            <Link
+              to="/admin/screenshots"
+              onClick={(e) => e.stopPropagation()}
+              className="text-[10px] font-semibold px-2 py-0.5 rounded bg-[#00F5B8]/15 text-[#00F5B8] border border-[#00F5B8]/30 hover:bg-[#00F5B8]/25 whitespace-nowrap"
+            >
+              Verify Proofs →
+            </Link>
+          )}
+        </div>
+      ),
     },
     {
       key: 'check_in',
@@ -454,6 +468,19 @@ export const AdminRegistrationsPage: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
+          {isAdmin && (
+            <Link
+              to="/admin/screenshots"
+              className="btn-secondary inline-flex items-center gap-1.5 py-2 px-3.5 text-xs font-semibold rounded-md border border-[#00F5B8]/30 text-[#00F5B8]"
+            >
+              <span>Payment Approvals</span>
+              {registrations.filter((r) => r.payment_status === 'under_review').length > 0 && (
+                <span className="px-1.5 py-0.2 rounded-full bg-[#F59E0B] text-[#0C1D18] text-[10px] font-mono font-bold">
+                  {registrations.filter((r) => r.payment_status === 'under_review').length}
+                </span>
+              )}
+            </Link>
+          )}
           {isAdmin && (
             <button
               onClick={() => setIsManualModalOpen(true)}
