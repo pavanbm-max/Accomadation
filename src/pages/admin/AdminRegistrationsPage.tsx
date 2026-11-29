@@ -24,12 +24,21 @@ import {
   UserPlus, 
   Eye, 
   FileSpreadsheet,
+  Upload,
+  Download,
+  AlertCircle,
+  CheckCircle2,
   Edit3,
   Trash2,
   RefreshCw,
   UserCheck,
   Camera
 } from 'lucide-react';
+import {
+  parseRegistrationsCsv,
+  downloadSampleRegistrationsCsv,
+  type CsvParseResult,
+} from '../../lib/csvImport';
 
 export const AdminRegistrationsPage: React.FC = () => {
   const { isAdmin } = useAuth();
@@ -70,6 +79,14 @@ export const AdminRegistrationsPage: React.FC = () => {
   const [manualCustomAmount, setManualCustomAmount] = useState('');
   const [manualAdminNote, setManualAdminNote] = useState('');
   const [manualSubmitting, setManualSubmitting] = useState(false);
+
+  // CSV Import state
+  const [isImportModalOpen, setIsImportModalOpen] = useState(false);
+  const [csvFileName, setCsvFileName] = useState('');
+  const [csvParseResult, setCsvParseResult] = useState<CsvParseResult | null>(null);
+  const [isImportingCsv, setIsImportingCsv] = useState(false);
+  const [importProgress, setImportProgress] = useState<{ done: number; total: number }>({ done: 0, total: 0 });
+  const [importFailures, setImportFailures] = useState<Array<{ rowNumber: number; message: string }>>([]);
 
   // Edit form state
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
@@ -331,6 +348,78 @@ export const AdminRegistrationsPage: React.FC = () => {
     }
   };
 
+  // CSV Import Handlers
+  const handleCsvFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setCsvFileName(file.name);
+    setImportFailures([]);
+    try {
+      const text = await file.text();
+      const parsed = parseRegistrationsCsv(text, tomorrow, dayAfter);
+      setCsvParseResult(parsed);
+    } catch (err: any) {
+      toastError(err.message || 'Could not read CSV file.');
+      setCsvParseResult(null);
+    }
+  };
+
+  const handleImportCsvSubmit = async () => {
+    if (!csvParseResult || csvParseResult.validRows.length === 0) return;
+
+    setIsImportingCsv(true);
+    setImportFailures([]);
+    const total = csvParseResult.validRows.length;
+    setImportProgress({ done: 0, total });
+
+    let successCount = 0;
+    const failures: Array<{ rowNumber: number; message: string }> = [];
+
+    for (let i = 0; i < total; i++) {
+      const row = csvParseResult.validRows[i];
+      try {
+        await createAdminRegistration({
+          fullName: row.fullName,
+          phone: row.phone,
+          email: row.email,
+          gender: row.gender,
+          collegeOrOrganisation: row.collegeOrOrganisation,
+          emergencyContact: row.emergencyContact,
+          roomNumber: row.roomNumber,
+          checkInDate: row.checkInDate,
+          checkOutDate: row.checkOutDate,
+          paymentStatus: row.paymentStatus,
+          paymentMethod: row.paymentMethod,
+          transactionId: row.transactionId,
+          customAmount: row.customAmount,
+          adminNote: row.adminNote,
+        });
+        successCount++;
+      } catch (err: any) {
+        failures.push({
+          rowNumber: row.rowNumber,
+          message: `${row.fullName}: ${err?.message || 'Failed to create'}`,
+        });
+      }
+      setImportProgress({ done: i + 1, total });
+    }
+
+    setIsImportingCsv(false);
+    setImportFailures(failures);
+
+    if (successCount > 0) {
+      toastSuccess(`Imported ${successCount} of ${total} registration(s) successfully.`);
+      loadData();
+    }
+    if (failures.length === 0) {
+      setIsImportModalOpen(false);
+      setCsvParseResult(null);
+      setCsvFileName('');
+    } else {
+      toastError(`${failures.length} row(s) failed during import. Review details below.`);
+    }
+  };
+
   // Allot Room & Notify User
   const handleAllotRoom = async (id: string, room: string, notifyUser: boolean) => {
     try {
@@ -482,13 +571,28 @@ export const AdminRegistrationsPage: React.FC = () => {
             </Link>
           )}
           {isAdmin && (
-            <button
-              onClick={() => setIsManualModalOpen(true)}
-              className="btn-primary inline-flex items-center gap-1.5 py-2 px-3.5 text-xs font-semibold rounded-md"
-            >
-              <UserPlus className="w-3.5 h-3.5" />
-              <span>Add registration</span>
-            </button>
+            <>
+              <button
+                onClick={() => setIsManualModalOpen(true)}
+                className="btn-primary inline-flex items-center gap-1.5 py-2 px-3.5 text-xs font-semibold rounded-md"
+              >
+                <UserPlus className="w-3.5 h-3.5" />
+                <span>Add registration</span>
+              </button>
+
+              <button
+                onClick={() => {
+                  setCsvFileName('');
+                  setCsvParseResult(null);
+                  setImportFailures([]);
+                  setIsImportModalOpen(true);
+                }}
+                className="btn-secondary inline-flex items-center gap-1.5 py-2 px-3.5 text-xs font-semibold rounded-md"
+              >
+                <Upload className="w-3.5 h-3.5 text-[#5EE5BC]" />
+                <span>Import CSV</span>
+              </button>
+            </>
           )}
 
           <button
@@ -1054,6 +1158,170 @@ export const AdminRegistrationsPage: React.FC = () => {
           }}
         />
       )}
+
+      {/* Bulk CSV Import Modal */}
+      <Modal
+        isOpen={isImportModalOpen}
+        onClose={() => {
+          if (!isImportingCsv) setIsImportModalOpen(false);
+        }}
+        title="Import Registrations from CSV"
+        description="Bulk-create participant registrations from a spreadsheet. Required columns: Full Name, Phone, Email."
+        maxWidth="xl"
+      >
+        <div className="space-y-4 text-xs">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-lg bg-[#24262A] border border-[#2B2E32]">
+            <span className="text-[#94A3B8]">
+              Need the column format? Download a sample template with all supported headers.
+            </span>
+            <button
+              type="button"
+              onClick={() => downloadSampleRegistrationsCsv(tomorrow, dayAfter)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#1B1D20] border border-[#5EE5BC]/30 text-[#5EE5BC] hover:bg-[#5EE5BC]/10 font-semibold whitespace-nowrap transition-colors"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>Sample CSV</span>
+            </button>
+          </div>
+
+          <label className="block border-2 border-dashed border-[#2B2E32] hover:border-[#5EE5BC]/50 rounded-xl p-5 text-center cursor-pointer bg-[#151618]/60 transition-colors">
+            <input
+              type="file"
+              accept=".csv,text/csv"
+              onChange={handleCsvFileChange}
+              disabled={isImportingCsv}
+              className="hidden"
+            />
+            <Upload className="w-6 h-6 text-[#5EE5BC] mx-auto mb-2" />
+            <div className="font-semibold text-[#F7FAFC]">
+              {csvFileName ? csvFileName : 'Click to choose a .csv file'}
+            </div>
+            <div className="text-[11px] text-[#94A3B8] mt-1">
+              Supports YYYY-MM-DD or DD/MM/YYYY dates, Gender, Room Number, Payment Status &amp; Amount
+            </div>
+          </label>
+
+          {csvParseResult && (
+            <div className="space-y-3">
+              <div className="grid grid-cols-3 gap-2 text-center">
+                <div className="p-2.5 rounded-lg bg-[#24262A] border border-[#2B2E32]">
+                  <div className="text-[10px] text-[#94A3B8] uppercase">Total Rows</div>
+                  <div className="text-base font-bold font-mono text-[#F7FAFC] mt-0.5">
+                    {csvParseResult.totalRows}
+                  </div>
+                </div>
+                <div className="p-2.5 rounded-lg bg-[#10B981]/10 border border-[#10B981]/30">
+                  <div className="text-[10px] text-[#10B981] uppercase font-semibold">Valid Ready</div>
+                  <div className="text-base font-bold font-mono text-[#10B981] mt-0.5">
+                    {csvParseResult.validRows.length}
+                  </div>
+                </div>
+                <div className="p-2.5 rounded-lg bg-[#EF4444]/10 border border-[#EF4444]/30">
+                  <div className="text-[10px] text-[#F87171] uppercase font-semibold">Row Errors</div>
+                  <div className="text-base font-bold font-mono text-[#F87171] mt-0.5">
+                    {csvParseResult.errors.length}
+                  </div>
+                </div>
+              </div>
+
+              {csvParseResult.errors.length > 0 && (
+                <div className="max-h-28 overflow-y-auto p-3 rounded-lg bg-[#AB252C]/15 border border-[#AB252C]/35 space-y-1 text-[11px] text-[#FCA5A5]">
+                  {csvParseResult.errors.map((err, i) => (
+                    <div key={i} className="flex items-start gap-1.5">
+                      <AlertCircle className="w-3.5 h-3.5 text-[#F87171] flex-shrink-0 mt-0.5" />
+                      <span>
+                        <strong>Row {err.rowNumber}:</strong> {err.message}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {csvParseResult.validRows.length > 0 && (
+                <div className="rounded-lg border border-[#2B2E32] overflow-hidden">
+                  <div className="px-3 py-2 bg-[#24262A] text-[11px] font-semibold text-[#F7FAFC] flex items-center justify-between">
+                    <span>Preview (first {Math.min(5, csvParseResult.validRows.length)} valid rows)</span>
+                    <span className="text-[#5EE5BC] font-mono">
+                      {csvParseResult.validRows.length} total
+                    </span>
+                  </div>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-[11px]">
+                      <thead className="bg-[#151618] text-[#94A3B8] border-b border-[#2B2E32]">
+                        <tr>
+                          <th className="py-1.5 px-2.5">Name</th>
+                          <th className="py-1.5 px-2.5">Phone</th>
+                          <th className="py-1.5 px-2.5">Email</th>
+                          <th className="py-1.5 px-2.5">Dates</th>
+                          <th className="py-1.5 px-2.5">Status</th>
+                          <th className="py-1.5 px-2.5">Room</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#2B2E32]">
+                        {csvParseResult.validRows.slice(0, 5).map((row) => (
+                          <tr key={row.rowNumber} className="text-[#F7FAFC]">
+                            <td className="py-1.5 px-2.5 font-medium">{row.fullName}</td>
+                            <td className="py-1.5 px-2.5 font-mono">{row.phone}</td>
+                            <td className="py-1.5 px-2.5 truncate max-w-[140px]">{row.email}</td>
+                            <td className="py-1.5 px-2.5 font-mono whitespace-nowrap">
+                              {row.checkInDate} → {row.checkOutDate}
+                            </td>
+                            <td className="py-1.5 px-2.5 font-mono">{row.paymentStatus}</td>
+                            <td className="py-1.5 px-2.5 font-mono">{row.roomNumber || '—'}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {importFailures.length > 0 && (
+            <div className="max-h-28 overflow-y-auto p-3 rounded-lg bg-[#AB252C]/15 border border-[#AB252C]/35 space-y-1 text-[11px] text-[#FCA5A5]">
+              {importFailures.map((f, i) => (
+                <div key={i} className="flex items-start gap-1.5">
+                  <AlertCircle className="w-3.5 h-3.5 text-[#F87171] flex-shrink-0 mt-0.5" />
+                  <span>
+                    <strong>Row {f.rowNumber}:</strong> {f.message}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {isImportingCsv && (
+            <div className="p-3 rounded-lg bg-[#5EE5BC]/10 border border-[#5EE5BC]/30 text-[#5EE5BC] font-mono text-center">
+              Importing {importProgress.done} of {importProgress.total} registrations...
+            </div>
+          )}
+
+          <div className="pt-3 flex justify-end gap-2 border-t border-[#2B2E32]">
+            <button
+              type="button"
+              disabled={isImportingCsv}
+              onClick={() => setIsImportModalOpen(false)}
+              className="btn-secondary py-2 px-4 text-xs font-medium rounded-md disabled:opacity-50"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={isImportingCsv || !csvParseResult || csvParseResult.validRows.length === 0}
+              onClick={handleImportCsvSubmit}
+              className="btn-primary py-2 px-4 text-xs font-semibold rounded-md inline-flex items-center gap-1.5 disabled:opacity-50"
+            >
+              <CheckCircle2 className="w-3.5 h-3.5" />
+              <span>
+                {isImportingCsv
+                  ? `Importing (${importProgress.done}/${importProgress.total})...`
+                  : `Import ${csvParseResult?.validRows.length || 0} Registrations`}
+              </span>
+            </button>
+          </div>
+        </div>
+      </Modal>
     </div>
   );
 };
