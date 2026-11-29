@@ -44,6 +44,7 @@ export const QrScanPage: React.FC = () => {
   // Scanner & Lookup State
   const [inputToken, setInputToken] = useState(routeToken || '');
   const [activeToken, setActiveToken] = useState(routeToken || '');
+  const [lookupTick, setLookupTick] = useState(0);
   const [registration, setRegistration] = useState<PublicRegistration | null>(null);
   const [loading, setLoading] = useState(false);
   const [checkingIn, setCheckingIn] = useState(false);
@@ -58,6 +59,9 @@ export const QrScanPage: React.FC = () => {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const animationFrameRef = useRef<number | null>(null);
+  const cameraActiveRef = useRef(false);
+  const lastScanTimeRef = useRef(0);
+  const isDecodingRef = useRef(false);
 
   // Audio confirmation chime
   const playBeep = () => {
@@ -81,7 +85,7 @@ export const QrScanPage: React.FC = () => {
     }
   };
 
-  // Perform search / lookup when token changes
+  // Perform search / lookup when token changes or re-triggered
   useEffect(() => {
     if (!activeToken || !isStaff) return;
 
@@ -99,7 +103,7 @@ export const QrScanPage: React.FC = () => {
     }
 
     lookupToken();
-  }, [activeToken, isStaff, toastError]);
+  }, [activeToken, lookupTick, isStaff, toastError]);
 
   // Ensure stream attachment whenever cameraActive becomes true
   useEffect(() => {
@@ -151,11 +155,11 @@ export const QrScanPage: React.FC = () => {
     let detectedToken = '';
 
     if (val.includes('/scan/')) {
-      const parts = val.split('/scan/');
-      detectedToken = parts[1].split(/[?#&]/)[0];
+      detectedToken = val.split('/scan/').pop()?.split(/[/?#&]/)[0] || '';
     } else if (val.includes('/confirmation/')) {
-      const parts = val.split('/confirmation/');
-      detectedToken = parts[1].split(/[?#&]/)[0];
+      detectedToken = val.split('/confirmation/').pop()?.split(/[/?#&]/)[0] || '';
+    } else if (val.includes('/checkout/')) {
+      detectedToken = val.split('/checkout/').pop()?.split(/[/?#&]/)[0] || '';
     } else {
       detectedToken = val;
     }
@@ -167,40 +171,75 @@ export const QrScanPage: React.FC = () => {
       stopCamera();
       setInputToken(detectedToken);
       setActiveToken(detectedToken);
+      setLookupTick((t) => t + 1);
       toastSuccess('QR Code detected and verified.');
     }
   };
 
-  // Universal Video Frame Processing Loop (jsQR)
-  const scanLoop = () => {
-    if (!videoRef.current || !canvasRef.current) {
-      animationFrameRef.current = requestAnimationFrame(scanLoop);
+  // Throttled Video Frame Processing Loop (Native BarcodeDetector + 640px downscaled jsQR)
+  const scanLoop = async () => {
+    if (!cameraActiveRef.current || !streamRef.current) {
       return;
     }
 
     const video = videoRef.current;
     const canvas = canvasRef.current;
+    const now = performance.now();
 
-    if (video.readyState >= 2 && video.videoWidth > 20 && video.videoHeight > 20) {
-      canvas.width = video.videoWidth;
-      canvas.height = video.videoHeight;
-      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    if (
+      video &&
+      canvas &&
+      !isDecodingRef.current &&
+      now - lastScanTimeRef.current >= 110 &&
+      video.readyState >= 2 &&
+      video.videoWidth > 20 &&
+      video.videoHeight > 20
+    ) {
+      lastScanTimeRef.current = now;
+      isDecodingRef.current = true;
 
-      if (ctx) {
-        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-        const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-        const code = jsQR(imageData.data, imageData.width, imageData.height, {
-          inversionAttempts: 'attemptBoth',
-        });
-
-        if (code && code.data) {
-          handleScannedValue(code.data);
-          return; // Pause scanning loop upon successful match
+      try {
+        // Prefer hardware-accelerated BarcodeDetector when available
+        const BarcodeDetectorCtor = (window as any).BarcodeDetector;
+        if (BarcodeDetectorCtor) {
+          const detector = new BarcodeDetectorCtor({ formats: ['qr_code'] });
+          const barcodes = await detector.detect(video);
+          if (barcodes && barcodes.length > 0 && barcodes[0]?.rawValue) {
+            handleScannedValue(barcodes[0].rawValue);
+            return;
+          }
         }
+
+        // Downscaled canvas fallback for jsQR (max 640px wide = ~4x faster & sharper)
+        const scale = Math.min(1, 640 / video.videoWidth);
+        const targetW = Math.max(1, Math.floor(video.videoWidth * scale));
+        const targetH = Math.max(1, Math.floor(video.videoHeight * scale));
+        if (canvas.width !== targetW || canvas.height !== targetH) {
+          canvas.width = targetW;
+          canvas.height = targetH;
+        }
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        if (ctx) {
+          ctx.drawImage(video, 0, 0, targetW, targetH);
+          const imageData = ctx.getImageData(0, 0, targetW, targetH);
+          const code = jsQR(imageData.data, imageData.width, imageData.height, {
+            inversionAttempts: 'attemptBoth',
+          });
+          if (code && code.data) {
+            handleScannedValue(code.data);
+            return;
+          }
+        }
+      } catch {
+        // Ignore transient frame decode errors and continue loop
+      } finally {
+        isDecodingRef.current = false;
       }
     }
 
-    animationFrameRef.current = requestAnimationFrame(scanLoop);
+    if (cameraActiveRef.current) {
+      animationFrameRef.current = requestAnimationFrame(scanLoop);
+    }
   };
 
   // Start Live Camera with Multi-Tiered Fallback
@@ -253,6 +292,7 @@ export const QrScanPage: React.FC = () => {
       }
 
       streamRef.current = stream;
+      cameraActiveRef.current = true;
       setCameraActive(true);
 
       if (videoRef.current) {
@@ -286,6 +326,8 @@ export const QrScanPage: React.FC = () => {
 
   // Stop Camera
   const stopCamera = () => {
+    cameraActiveRef.current = false;
+    isDecodingRef.current = false;
     if (animationFrameRef.current) {
       cancelAnimationFrame(animationFrameRef.current);
       animationFrameRef.current = null;
@@ -309,17 +351,20 @@ export const QrScanPage: React.FC = () => {
     reader.onload = (event) => {
       const img = new Image();
       img.onload = () => {
+        const scale = Math.min(1, 1000 / Math.max(img.width, img.height));
+        const targetW = Math.max(1, Math.floor(img.width * scale));
+        const targetH = Math.max(1, Math.floor(img.height * scale));
         const canvas = document.createElement('canvas');
-        canvas.width = img.width;
-        canvas.height = img.height;
+        canvas.width = targetW;
+        canvas.height = targetH;
         const ctx = canvas.getContext('2d');
         if (!ctx) {
           toastError('Failed to process image canvas.');
           return;
         }
 
-        ctx.drawImage(img, 0, 0);
-        const imageData = ctx.getImageData(0, 0, img.width, img.height);
+        ctx.drawImage(img, 0, 0, targetW, targetH);
+        const imageData = ctx.getImageData(0, 0, targetW, targetH);
         const code = jsQR(imageData.data, imageData.width, imageData.height, {
           inversionAttempts: 'attemptBoth',
         });
@@ -343,6 +388,7 @@ export const QrScanPage: React.FC = () => {
     const clean = inputToken.trim();
     if (!clean) return;
     setActiveToken(clean);
+    setLookupTick((t) => t + 1);
   };
 
   // Perform Staff Check-In
@@ -752,6 +798,33 @@ export const QrScanPage: React.FC = () => {
                 <span className="text-[#9FB9C1] block font-medium">Amount</span>
                 <span className="font-bold text-[#00F5B8] font-mono text-sm mt-0.5 block drop-shadow-[0_0_8px_rgba(0,245,184,0.35)]">
                   {formatINR(registration.amount)}
+                </span>
+              </div>
+            </div>
+
+            {/* Room Allocation & Mess Meals */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div className={`p-3.5 rounded-xl border flex items-center justify-between ${
+                registration.roomNumber
+                  ? 'bg-[#00F5B8]/12 border-[#00F5B8]/35'
+                  : 'bg-[#0B1E26]/80 border-[#00F5B8]/15'
+              }`}>
+                <span className="text-[#9FB9C1] font-medium">Allotted Room</span>
+                <span className={`font-mono font-bold ${registration.roomNumber ? 'text-[#00F5B8] text-sm' : 'text-[#F59E0B]'}`}>
+                  {registration.roomNumber || 'Allot at reception'}
+                </span>
+              </div>
+
+              <div className="p-3.5 rounded-xl bg-[#0B1E26]/80 border border-[#00F5B8]/15 flex items-center justify-between gap-2">
+                <span className="text-[#9FB9C1] font-medium">Hostel Mess Meals</span>
+                <span className="font-semibold text-[#F0FDF9] text-right">
+                  {[
+                    registration.meals?.breakfast && 'Breakfast',
+                    registration.meals?.lunch && 'Lunch',
+                    registration.meals?.dinner && 'Dinner',
+                  ]
+                    .filter(Boolean)
+                    .join(' · ') || 'None selected'}
                 </span>
               </div>
             </div>

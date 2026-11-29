@@ -126,21 +126,61 @@ export const AdminRegistrationsPage: React.FC = () => {
     loadData();
   }, [selectedStatus, searchQuery]);
 
-  // CSV Export
-  const handleExportCSV = () => {
+  // CSV Export (UTF-8 BOM Blob for Excel, expands team members & includes origin)
+  const handleExportCSV = async () => {
     if (registrations.length === 0) {
       toastError('No records to export.');
       return;
     }
 
+    // Ensure all teammates in any exported TeamBatch are included, even if search/filter matched only the Team Lead
+    let exportList = [...registrations];
+    try {
+      const batchIds = new Set<string>();
+      for (const r of registrations) {
+        const m = r.admin_note?.match(/\[TeamBatch:([^\]]+)\]/);
+        if (m?.[1]) batchIds.add(m[1]);
+      }
+
+      if (batchIds.size > 0) {
+        const allRegs = await getRegistrations({ status: 'all' });
+        const existingIds = new Set(exportList.map((r) => r.id));
+        for (const r of allRegs) {
+          const m = r.admin_note?.match(/\[TeamBatch:([^\]]+)\]/);
+          if (m?.[1] && batchIds.has(m[1]) && !existingIds.has(r.id)) {
+            exportList.push(r);
+            existingIds.add(r.id);
+          }
+        }
+      }
+    } catch {
+      // Fallback to current list if full fetch fails
+    }
+
+    const csvEscape = (val: unknown): string => {
+      const str = String(val ?? '');
+      return `"${str.replace(/"/g, '""')}"`;
+    };
+
+    const parseMealsLabel = (note?: string | null): string => {
+      const m = note?.match(/\[Meals:B=([01]),L=([01]),D=([01])\]/);
+      if (!m) return '';
+      return [m[1] === '1' && 'Breakfast', m[2] === '1' && 'Lunch', m[3] === '1' && 'Dinner']
+        .filter(Boolean)
+        .join(' / ');
+    };
+
     const headers = [
       'Reference ID',
+      'Booking Type',
+      'Team Batch ID',
       'Full Name',
       'Phone',
       'Email',
+      'Coming From (College / Organisation)',
       'Gender',
       'Room Number',
-      'College / Organisation',
+      'Mess Meals',
       'Emergency Contact',
       'Check-in Date',
       'Check-out Date',
@@ -155,41 +195,51 @@ export const AdminRegistrationsPage: React.FC = () => {
       'Created At',
     ];
 
-    const rows = registrations.map((r) => [
-      r.reference_id,
-      `"${r.full_name.replace(/"/g, '""')}"`,
-      r.phone,
-      r.email,
-      r.gender || '',
-      r.room_number || extractRoomNumber(r.admin_note) || '',
-      `"${(r.college_or_organisation || '').replace(/"/g, '""')}"`,
-      r.emergency_contact || '',
-      r.check_in_date,
-      r.check_out_date,
-      r.nights,
-      r.amount,
-      r.payment_status,
-      r.payment_method || '',
-      r.transaction_id || '',
-      r.paid_at || '',
-      r.checked_in_at || '',
-      `"${(r.admin_note || '').replace(/"/g, '""')}"`,
-      r.created_at,
-    ]);
+    const rows = exportList.map((r) => {
+      const batchMatch = r.admin_note?.match(/\[TeamBatch:([^\]]+)\]/);
+      const batchId = batchMatch?.[1] || '';
+      const isTeam = Boolean(batchId);
+      const isLead = isTeam && /\[TeamLead\]|Leader/i.test(r.admin_note || '');
+      const bookingType = isTeam ? (isLead ? 'Team Lead' : 'Team Member') : 'Individual';
 
-    const csvContent =
-      'data:text/csv;charset=utf-8,' +
-      [headers.join(','), ...rows.map((e) => e.join(','))].join('\n');
+      return [
+        csvEscape(r.reference_id),
+        csvEscape(bookingType),
+        csvEscape(batchId),
+        csvEscape(r.full_name),
+        csvEscape(r.phone),
+        csvEscape(r.email),
+        csvEscape(r.college_or_organisation || ''),
+        csvEscape(r.gender || ''),
+        csvEscape(r.room_number || extractRoomNumber(r.admin_note) || ''),
+        csvEscape(parseMealsLabel(r.admin_note)),
+        csvEscape(r.emergency_contact || ''),
+        csvEscape(r.check_in_date),
+        csvEscape(r.check_out_date),
+        csvEscape(r.nights),
+        csvEscape(r.amount),
+        csvEscape(r.payment_status),
+        csvEscape(r.payment_method || ''),
+        csvEscape(r.transaction_id || ''),
+        csvEscape(r.paid_at || ''),
+        csvEscape(r.checked_in_at || ''),
+        csvEscape(r.admin_note || ''),
+        csvEscape(r.created_at),
+      ].join(',');
+    });
 
-    const encodedUri = encodeURI(csvContent);
+    const csvString = [headers.map(csvEscape).join(','), ...rows].join('\r\n');
+    const blob = new Blob(['\uFEFF' + csvString], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `ignitron_hostel_registrations_${new Date().toISOString().split('T')[0]}.csv`);
+    link.href = url;
+    link.download = `ignitron_hostel_registrations_${new Date().toISOString().split('T')[0]}.csv`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    URL.revokeObjectURL(url);
 
-    toastSuccess('CSV exported successfully.');
+    toastSuccess(`Exported ${exportList.length} registration(s) to CSV.`);
   };
 
   const handleOpenDrawer = (reg: Registration) => {
