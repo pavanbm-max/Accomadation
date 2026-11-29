@@ -182,13 +182,15 @@ serve(async (req: Request) => {
       outboxId = newEmail?.id;
     }
 
-    // 2. Send directly via Gmail SMTP with anti-spam multipart headers!
+    const smtpFrom = Deno.env.get('SMTP_FROM') || Deno.env.get('SMTP_USER') || 'pavan.b.m1598@gmail.com';
+
+    // 2. Send directly via configured SMTP with anti-spam multipart headers!
     const smtpResult = await sendEmailViaSmtp({
       to: reg.email,
       subject,
       html: htmlBody,
       plainText: plainTextBody,
-      from: 'pavan.b.m1598@gmail.com',
+      from: smtpFrom,
       fromName: 'Ignitron Accommodation Desk',
     });
 
@@ -253,7 +255,7 @@ serve(async (req: Request) => {
                   subject: tmSubject,
                   html: tmHtml,
                   plainText: tmPlain,
-                  from: 'pavan.b.m1598@gmail.com',
+                  from: smtpFrom,
                   fromName: 'Ignitron Accommodation Desk',
                 });
 

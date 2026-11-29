@@ -18,6 +18,7 @@ export async function sendEmailViaSmtp(options: SmtpSendOptions): Promise<{ succ
   const port = Number(Deno.env.get('SMTP_PORT')) || 465;
   const username = Deno.env.get('SMTP_USER') || 'pavan.b.m1598@gmail.com';
   let password = Deno.env.get('SMTP_PASS') || '';
+  const defaultFrom = Deno.env.get('SMTP_FROM') || username;
   
   // Clean spaces from Google App Password (e.g. 'zbml kxkc thjj fwrh' -> 'zbmlkxkcthjjfwrh')
   password = password.replace(/\s+/g, '');
@@ -26,32 +27,25 @@ export async function sendEmailViaSmtp(options: SmtpSendOptions): Promise<{ succ
     console.warn('SMTP_PASS is not set in environment secrets.');
     return {
       success: false,
-      error: 'SMTP_PASS secret is missing. Please set your 16-character Google App Password in Supabase secrets.',
+      error: 'SMTP_PASS secret is missing. Please set your SMTP password / App Password in Supabase secrets.',
     };
   }
 
-  const senderEmail = options.from || username;
+  const senderEmail = options.from || defaultFrom;
   const senderName = options.fromName || 'Hostel Accommodation Desk';
 
-  let conn: Deno.TlsConn | null = null;
+  let conn: Deno.Conn | null = null;
 
   try {
-    console.log(`Connecting via native TLS to ${host}:${port} as ${username}...`);
-    conn = await Deno.connectTls({
-      hostname: host,
-      port: port,
-    });
-
     const encoder = new TextEncoder();
     const decoder = new TextDecoder();
 
-    async function readResponse(): Promise<string> {
-      if (!conn) throw new Error('Connection closed');
+    async function readResponse(activeConn: Deno.Conn): Promise<string> {
       let response = '';
       const buffer = new Uint8Array(4096);
       
       while (true) {
-        const bytesRead = await conn.read(buffer);
+        const bytesRead = await activeConn.read(buffer);
         if (!bytesRead) break;
         response += decoder.decode(buffer.subarray(0, bytesRead));
         
@@ -65,36 +59,48 @@ export async function sendEmailViaSmtp(options: SmtpSendOptions): Promise<{ succ
       return response;
     }
 
-    async function executeCommand(command: string, expectedPrefix?: string): Promise<string> {
-      if (!conn) throw new Error('Connection closed');
-      await conn.write(encoder.encode(command + '\r\n'));
-      const res = await readResponse();
+    async function executeCommand(activeConn: Deno.Conn, command: string, expectedPrefix?: string): Promise<string> {
+      await activeConn.write(encoder.encode(command + '\r\n'));
+      const res = await readResponse(activeConn);
       if (expectedPrefix && !res.trim().startsWith(expectedPrefix)) {
         throw new Error(`SMTP Error [${command.slice(0, 12)}...]: ${res.trim()}`);
       }
       return res;
     }
 
-    // 1. Initial 220 banner
-    const banner = await readResponse();
-    if (!banner.startsWith('220')) {
-      throw new Error(`Unexpected SMTP server banner: ${banner.trim()}`);
+    if (port === 587) {
+      console.log(`Connecting via STARTTLS to ${host}:${port} as ${username}...`);
+      const plainConn = await Deno.connect({ hostname: host, port });
+      conn = plainConn;
+      const banner = await readResponse(plainConn);
+      if (!banner.startsWith('220')) {
+        throw new Error(`Unexpected SMTP server banner: ${banner.trim()}`);
+      }
+      await executeCommand(plainConn, 'EHLO localhost', '250');
+      await executeCommand(plainConn, 'STARTTLS', '220');
+      conn = await Deno.startTls(plainConn, { hostname: host });
+      await executeCommand(conn, 'EHLO localhost', '250');
+    } else {
+      console.log(`Connecting via native TLS to ${host}:${port} as ${username}...`);
+      conn = await Deno.connectTls({ hostname: host, port });
+      const banner = await readResponse(conn);
+      if (!banner.startsWith('220')) {
+        throw new Error(`Unexpected SMTP server banner: ${banner.trim()}`);
+      }
+      await executeCommand(conn, 'EHLO localhost', '250');
     }
 
-    // 2. EHLO handshake
-    await executeCommand('EHLO localhost', '250');
-
     // 3. AUTH LOGIN
-    await executeCommand('AUTH LOGIN', '334');
-    await executeCommand(btoa(username), '334');
-    await executeCommand(btoa(password), '235');
+    await executeCommand(conn, 'AUTH LOGIN', '334');
+    await executeCommand(conn, btoa(username), '334');
+    await executeCommand(conn, btoa(password), '235');
 
     // 4. Envelope sender & recipient
-    await executeCommand(`MAIL FROM:<${senderEmail}>`, '250');
-    await executeCommand(`RCPT TO:<${options.to}>`, '250');
+    await executeCommand(conn, `MAIL FROM:<${senderEmail}>`, '250');
+    await executeCommand(conn, `RCPT TO:<${options.to}>`, '250');
 
     // 5. DATA command
-    await executeCommand('DATA', '354');
+    await executeCommand(conn, 'DATA', '354');
 
     // 6. Build High-Deliverability MIME body (multipart/alternative)
     function wrapBase64(str: string): string {
@@ -140,14 +146,14 @@ export async function sendEmailViaSmtp(options: SmtpSendOptions): Promise<{ succ
     ].join('\r\n');
 
     await conn.write(encoder.encode(emailPayload + '\r\n'));
-    const dataResponse = await readResponse();
+    const dataResponse = await readResponse(conn);
     if (!dataResponse.startsWith('250')) {
       throw new Error(`SMTP DATA send failed: ${dataResponse.trim()}`);
     }
 
     // 7. Clean quit
     try {
-      await executeCommand('QUIT');
+      await executeCommand(conn, 'QUIT');
     } catch {
       // ignore quit error
     }
